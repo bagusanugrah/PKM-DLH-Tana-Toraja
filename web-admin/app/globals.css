@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-size: 16px;
+    color: #111827;
+    background-color: #f9fafb;
+  }
+
+  body {
+    @apply antialiased min-h-screen bg-gray-50 text-gray-900;
+  }
+
+  *:focus-visible {
+    @apply outline-none ring-2 ring-brand ring-offset-2;
+  }
+}

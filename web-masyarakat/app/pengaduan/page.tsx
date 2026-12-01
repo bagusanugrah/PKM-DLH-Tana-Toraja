@@ -34,7 +34,10 @@ export default async function PengaduanPage() {
         </div>
 
         {/* F18, F19, F20, F21, K09: Native Complaint Form */}
-        <ComplaintForm whatsappNumber={site.whatsapp} />
+        <ComplaintForm
+          whatsappNumber={site.whatsapp}
+          enableWhatsapp={site.enableWhatsapp}
+        />
 
         {/* Lacak Status Pengaduan */}
         <ComplaintTracker />

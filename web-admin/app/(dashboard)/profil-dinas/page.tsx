@@ -14,6 +14,7 @@ export default function ProfilDinasAdminPage() {
   const [telepon, setTelepon] = useState('');
   const [emailPublik, setEmailPublik] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
+  const [enableWhatsapp, setEnableWhatsapp] = useState(true);
   const [facebookUrl, setFacebookUrl] = useState('');
   const [instagramUrl, setInstagramUrl] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
@@ -33,6 +34,7 @@ export default function ProfilDinasAdminPage() {
           setTelepon(d.telepon || '');
           setEmailPublik(d.email_publik || '');
           setWhatsapp(d.whatsapp || '');
+          setEnableWhatsapp(d.enable_whatsapp !== undefined ? Boolean(d.enable_whatsapp) : true);
           setFacebookUrl(d.facebook_url || '');
           setInstagramUrl(d.instagram_url || '');
           setYoutubeUrl(d.youtube_url || '');
@@ -61,6 +63,7 @@ export default function ProfilDinasAdminPage() {
           telepon,
           email_publik: emailPublik,
           whatsapp,
+          enable_whatsapp: enableWhatsapp,
           facebook_url: facebookUrl,
           instagram_url: instagramUrl,
           youtube_url: youtubeUrl,
@@ -128,6 +131,15 @@ export default function ProfilDinasAdminPage() {
           <div>
             <label className="block text-sm font-bold text-gray-800 mb-1">Nomor WhatsApp (awalan 62)</label>
             <input type="text" required value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+            <label className="mt-2 inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={enableWhatsapp}
+                onChange={(e) => setEnableWhatsapp(e.target.checked)}
+                className="w-4 h-4 rounded text-brand"
+              />
+              <span>Tampilkan tombol WhatsApp di halaman Pengaduan Masyarakat</span>
+            </label>
           </div>
           <div>
             <label className="block text-sm font-bold text-gray-800 mb-1">Facebook URL</label>

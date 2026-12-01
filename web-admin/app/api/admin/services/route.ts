@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminApi } from '../../../../lib/auth';
+import type { ServiceStepConfig } from '../../../../lib/service-types';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,6 +33,9 @@ export async function POST(request: NextRequest) {
     tempat?: string;
     formulir_url?: string | null;
     formulir_nama?: string | null;
+    service_mode?: 'static' | 'online';
+    requires_result_document?: boolean;
+    online_steps?: ServiceStepConfig[];
     sort_order?: number;
     active?: boolean;
   };
@@ -46,6 +50,7 @@ export async function POST(request: NextRequest) {
   const biaya = (body.biaya || '').trim();
   const lama_proses = (body.lama_proses || '').trim();
   const tempat = (body.tempat || '').trim();
+  const service_mode = body.service_mode === 'online' ? 'online' : 'static';
 
   if (!nama || !deskripsi || !biaya || !lama_proses || !tempat) {
     return NextResponse.json(
@@ -75,6 +80,11 @@ export async function POST(request: NextRequest) {
       tempat,
       formulir_url: body.formulir_url?.trim() || null,
       formulir_nama: body.formulir_nama?.trim() || null,
+      service_mode,
+      requires_result_document:
+        service_mode === 'online' ? Boolean(body.requires_result_document) : false,
+      online_steps:
+        service_mode === 'online' && Array.isArray(body.online_steps) ? body.online_steps : [],
       sort_order: Number(body.sort_order ?? 10),
       active: body.active ?? true,
     })

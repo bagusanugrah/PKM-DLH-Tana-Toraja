@@ -11,16 +11,25 @@ import {
   Trash2,
   ExternalLink,
   Image as ImageIcon,
+  MessageCircle,
+  Globe,
+  UserCheck,
 } from 'lucide-react';
+import { Pagination } from '../../../components/Pagination';
+import { AdminChatPanel } from '../../../components/AdminChatPanel';
 
 interface ComplaintRow {
   id: string;
   registration_number: string;
+  citizen_id: string | null;
+  source: 'web' | 'dashboard';
   reporter_name: string;
   reporter_phone: string;
   problem_type: string;
   kecamatan: string;
   location_detail: string;
+  location_lat: number | null;
+  location_lng: number | null;
   description: string;
   photo_url: string | null;
   status: 'Baru' | 'Diproses' | 'Selesai' | 'Ditolak';
@@ -33,8 +42,13 @@ interface ComplaintRow {
 
 export default function PengaduanAdminPage() {
   const [items, setItems] = useState<ComplaintRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('Semua');
+  const [sourceFilter, setSourceFilter] = useState('Semua');
   const [search, setSearch] = useState('');
 
   const [selected, setSelected] = useState<ComplaintRow | null>(null);
@@ -42,17 +56,29 @@ export default function PengaduanAdminPage() {
   const [editOfficer, setEditOfficer] = useState('');
   const [editNote, setEditNote] = useState('');
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
+
+  const showToast = (type: 'success' | 'error', msg: string) => {
+    setToast({ type, msg });
+    setTimeout(() => setToast(null), 4000);
+  };
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+      });
       if (statusFilter !== 'Semua') params.set('status', statusFilter);
+      if (sourceFilter !== 'Semua') params.set('source', sourceFilter);
       if (search.trim()) params.set('q', search.trim());
       const res = await fetch(`/api/admin/complaints?${params.toString()}`);
       const json = await res.json();
-      if (res.ok) setItems(json.data || []);
+      if (res.ok) {
+        setItems(json.data || []);
+        setTotal(json.total || 0);
+      }
     } finally {
       setLoading(false);
     }
@@ -61,7 +87,7 @@ export default function PengaduanAdminPage() {
   useEffect(() => {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter]);
+  }, [page, limit, statusFilter, sourceFilter]);
 
   const openModal = (item: ComplaintRow) => {
     setSelected(item);
@@ -87,33 +113,48 @@ export default function PengaduanAdminPage() {
       const json = await res.json();
       if (res.ok && json.data) {
         setItems((prev) => prev.map((it) => (it.id === selected.id ? json.data : it)));
-        setSelected(null);
-        setToast(`Tindak lanjut laporan ${selected.registration_number} berhasil disimpan.`);
-        setTimeout(() => setToast(null), 3500);
+        setSelected(json.data);
+        showToast('success', `Tindak lanjut laporan ${selected.registration_number} berhasil disimpan.`);
+      } else {
+        showToast('error', json.error || 'Gagal menyimpan perubahan.');
       }
     } finally {
       setSaving(false);
     }
   };
 
+  const canDelete = (status: ComplaintRow['status']) =>
+    status === 'Selesai' || status === 'Ditolak';
+
   const handleDelete = async (item: ComplaintRow) => {
+    if (!canDelete(item.status)) {
+      showToast('error', 'Hanya pengaduan berstatus Selesai atau Ditolak yang boleh dihapus.');
+      return;
+    }
     if (!confirm(`Hapus permanen laporan ${item.registration_number}?`)) return;
     const res = await fetch(`/api/admin/complaints/${item.id}`, { method: 'DELETE' });
+    const json = await res.json();
     if (res.ok) {
-      setItems((prev) => prev.filter((it) => it.id !== item.id));
       if (selected?.id === item.id) setSelected(null);
+      showToast('success', `Laporan ${item.registration_number} berhasil dihapus.`);
+      await loadData();
+    } else {
+      showToast('error', json.error || 'Gagal menghapus laporan.');
     }
   };
 
   const exportCsv = () => {
     const headers = [
       'No Registrasi',
+      'Sumber',
       'Tanggal Masuk',
       'Nama Pelapor',
       'Nomor HP',
       'Jenis Masalah',
       'Kecamatan',
       'Lokasi',
+      'Latitude',
+      'Longitude',
       'Uraian',
       'Status',
       'Petugas',
@@ -126,12 +167,15 @@ export default function PengaduanAdminPage() {
     const rows = items.map((r) =>
       [
         r.registration_number,
+        r.source === 'dashboard' ? 'Akun Warga (Dashboard)' : 'Via Web (Tanpa Akun)',
         r.created_at,
         r.reporter_name,
         r.reporter_phone,
         r.problem_type,
         r.kecamatan,
         r.location_detail,
+        r.location_lat !== null && r.location_lat !== undefined ? String(r.location_lat) : '',
+        r.location_lng !== null && r.location_lng !== undefined ? String(r.location_lng) : '',
         r.description,
         r.status,
         r.assigned_officer,
@@ -147,7 +191,7 @@ export default function PengaduanAdminPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `rekap-pengaduan-dlh-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `rekap-pengaduan-dlh-hal-${page}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -164,6 +208,19 @@ export default function PengaduanAdminPage() {
         return 'bg-red-100 text-red-900 border-red-300';
     }
   };
+
+  const sourceBadge = (source: ComplaintRow['source']) =>
+    source === 'dashboard' ? (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold">
+        <UserCheck className="w-3 h-3" />
+        <span>Akun Warga (Dashboard)</span>
+      </span>
+    ) : (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200 text-[11px] font-semibold">
+        <Globe className="w-3 h-3" />
+        <span>Via Web (Tanpa Akun)</span>
+      </span>
+    );
 
   const formatDate = (iso: string | null) => {
     if (!iso) return '-';
@@ -182,7 +239,7 @@ export default function PengaduanAdminPage() {
             Rekap &amp; Tindak Lanjut Pengaduan Warga
           </h1>
           <p className="text-sm text-gray-600 mt-1">
-            Kelola laporan yang masuk dari website masyarakat, lihat foto bukti, dan perbarui status tindak lanjut.
+            Pengaduan dari <strong>Akun Warga</strong> mendukung chat langsung. Laporan berstatus <strong>Selesai</strong> atau <strong>Ditolak</strong> dapat dihapus.
           </p>
         </div>
 
@@ -193,56 +250,84 @@ export default function PengaduanAdminPage() {
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-800 text-sm font-semibold min-h-11 shadow-sm w-fit"
         >
           <Download className="w-4 h-4 text-brand" />
-          <span>Export CSV Rekap</span>
+          <span>Export CSV (Halaman Ini)</span>
         </button>
       </div>
 
       {toast && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-300 text-sm text-emerald-900 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-          <span>{toast}</span>
+        <div
+          className={`p-3.5 rounded-lg border text-sm flex items-center gap-2 ${
+            toast.type === 'success'
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+              : 'bg-red-50 border-red-300 text-red-900'
+          }`}
+        >
+          <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+          <span>{toast.msg}</span>
         </div>
       )}
 
       {/* Filter Toolbar */}
-      <div className="p-4 bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col md:flex-row gap-3">
-        <div className="flex flex-wrap gap-1.5">
-          {['Semua', 'Baru', 'Diproses', 'Selesai', 'Ditolak'].map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold min-h-11 transition-colors ${
-                statusFilter === st
-                  ? 'bg-brand text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
+      <div className="p-4 bg-white rounded-xl border border-gray-200 shadow-sm space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-1.5">
+            {['Semua', 'Baru', 'Diproses', 'Selesai', 'Ditolak'].map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(st);
+                  setPage(1);
+                }}
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold min-h-11 sm:min-h-9 transition-colors ${
+                  statusFilter === st
+                    ? 'bg-brand text-white'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={sourceFilter}
+              onChange={(e) => {
+                setSourceFilter(e.target.value);
+                setPage(1);
+              }}
+              className="px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs sm:text-sm font-semibold min-h-11 sm:min-h-9"
+              aria-label="Filter sumber pengaduan"
             >
-              {st}
-            </button>
-          ))}
+              <option value="Semua">Semua Sumber</option>
+              <option value="dashboard">Akun Warga (Dashboard)</option>
+              <option value="web">Via Web (Tanpa Akun)</option>
+            </select>
+          </div>
         </div>
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            setPage(1);
             loadData();
           }}
-          className="flex-1 flex gap-2"
+          className="flex gap-2"
         >
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3.5" />
+            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3.5 sm:top-3" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari no. reg, nama pelapor, lokasi..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-300 text-sm min-h-11"
+              placeholder="Cari no. reg, nama pelapor, kecamatan, lokasi..."
+              className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-300 text-sm min-h-11 sm:min-h-9"
             />
           </div>
           <button
             type="submit"
-            className="px-4 py-2 rounded-lg bg-gray-900 hover:bg-gray-800 text-white text-sm font-semibold min-h-11"
+            className="px-4 py-2 rounded-lg bg-gray-900 hover:bg-gray-800 text-white text-sm font-semibold min-h-11 sm:min-h-9"
           >
             Cari
           </button>
@@ -265,11 +350,12 @@ export default function PengaduanAdminPage() {
             {items.map((item) => (
               <div key={item.id} className="p-4 bg-white rounded-xl border border-gray-200 shadow-sm space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  <div className="space-y-1">
                     <span className="font-mono text-xs font-bold text-brand block">
                       {item.registration_number}
                     </span>
-                    <span className="text-xs text-gray-500">{formatDate(item.created_at)}</span>
+                    {sourceBadge(item.source)}
+                    <span className="text-xs text-gray-500 block">{formatDate(item.created_at)}</span>
                   </div>
                   <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeCls(item.status)}`}>
                     {item.status}
@@ -293,12 +379,14 @@ export default function PengaduanAdminPage() {
                     className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-brand text-white text-xs font-bold min-h-11"
                   >
                     <Eye className="w-4 h-4" />
-                    <span>Detail &amp; Tindak Lanjut</span>
+                    <span>Detail{item.source === 'dashboard' ? ' & Chat' : ''}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(item)}
-                    className="p-2.5 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 min-h-11 min-w-11 flex items-center justify-center"
+                    disabled={!canDelete(item.status)}
+                    title={canDelete(item.status) ? 'Hapus laporan' : 'Hanya status Selesai/Ditolak yang bisa dihapus'}
+                    className="p-2.5 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-30 disabled:cursor-not-allowed min-h-11 min-w-11 flex items-center justify-center"
                     aria-label="Hapus pengaduan"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -313,7 +401,7 @@ export default function PengaduanAdminPage() {
             <table className="w-full text-left text-sm divide-y divide-gray-200">
               <thead className="bg-gray-50 text-xs font-bold uppercase text-gray-700">
                 <tr>
-                  <th className="px-4 py-3.5">No. Reg &amp; Waktu</th>
+                  <th className="px-4 py-3.5">No. Reg &amp; Sumber</th>
                   <th className="px-4 py-3.5">Pelapor</th>
                   <th className="px-4 py-3.5">Masalah &amp; Lokasi</th>
                   <th className="px-4 py-3.5">Status</th>
@@ -324,11 +412,12 @@ export default function PengaduanAdminPage() {
               <tbody className="divide-y divide-gray-200">
                 {items.map((item) => (
                   <tr key={item.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td className="px-4 py-3.5 whitespace-nowrap space-y-1">
                       <span className="font-mono font-bold text-brand block">
                         {item.registration_number}
                       </span>
-                      <span className="text-xs text-gray-500">{formatDate(item.created_at)}</span>
+                      {sourceBadge(item.source)}
+                      <span className="text-xs text-gray-500 block">{formatDate(item.created_at)}</span>
                     </td>
                     <td className="px-4 py-3.5">
                       <span className="font-semibold text-gray-900 block">{item.reporter_name}</span>
@@ -356,13 +445,23 @@ export default function PengaduanAdminPage() {
                           onClick={() => openModal(item)}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-light text-white text-xs font-bold min-h-9"
                         >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Tindak Lanjut</span>
+                          {item.source === 'dashboard' ? (
+                            <MessageCircle className="w-3.5 h-3.5" />
+                          ) : (
+                            <Eye className="w-3.5 h-3.5" />
+                          )}
+                          <span>{item.source === 'dashboard' ? 'Detail & Chat' : 'Tindak Lanjut'}</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDelete(item)}
-                          className="p-2 rounded-lg border border-gray-200 text-red-700 hover:bg-red-50"
+                          disabled={!canDelete(item.status)}
+                          title={
+                            canDelete(item.status)
+                              ? 'Hapus laporan'
+                              : 'Hanya status Selesai atau Ditolak yang boleh dihapus'
+                          }
+                          className="p-2 rounded-lg border border-gray-200 text-red-700 hover:bg-red-50 disabled:opacity-30 disabled:cursor-not-allowed"
                           aria-label="Hapus laporan"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -374,6 +473,17 @@ export default function PengaduanAdminPage() {
               </tbody>
             </table>
           </div>
+
+          <Pagination
+            page={page}
+            limit={limit}
+            total={total}
+            onPageChange={setPage}
+            onLimitChange={(nextLimit) => {
+              setLimit(nextLimit);
+              setPage(1);
+            }}
+          />
         </>
       )}
 
@@ -381,11 +491,14 @@ export default function PengaduanAdminPage() {
       {selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 overflow-y-auto">
           <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-200">
-            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-              <div>
-                <span className="font-mono text-xs font-bold text-brand block">
-                  {selected.registration_number}
-                </span>
+            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between z-10">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-mono text-xs font-bold text-brand">
+                    {selected.registration_number}
+                  </span>
+                  {sourceBadge(selected.source)}
+                </div>
                 <h2 className="text-lg font-extrabold text-gray-900">
                   Detail &amp; Tindak Lanjut Pengaduan
                 </h2>
@@ -424,10 +537,29 @@ export default function PengaduanAdminPage() {
                 </div>
                 <div className="sm:col-span-2">
                   <span className="text-xs font-bold text-gray-500 uppercase block">Lokasi</span>
-                  <span className="text-gray-800">
+                  <span className="text-gray-800 block">
                     {selected.kecamatan ? `Kec. ${selected.kecamatan} — ` : ''}
                     {selected.location_detail}
                   </span>
+                  {selected.location_lat !== null &&
+                    selected.location_lng !== null &&
+                    Number.isFinite(Number(selected.location_lat)) &&
+                    Number.isFinite(Number(selected.location_lng)) && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs bg-white px-2.5 py-1 rounded border border-gray-200 text-gray-700">
+                          {selected.location_lat}, {selected.location_lng}
+                        </span>
+                        <a
+                          href={`https://www.google.com/maps/dir/?api=1&destination=${selected.location_lat},${selected.location_lng}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-light text-white text-xs font-bold"
+                        >
+                          <span>Buka Titik di Google Maps</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    )}
                 </div>
                 <div className="sm:col-span-2">
                   <span className="text-xs font-bold text-gray-500 uppercase block">Uraian Laporan</span>
@@ -486,35 +618,67 @@ export default function PengaduanAdminPage() {
 
                 <div>
                   <label className="block text-sm font-bold text-gray-800 mb-1">
-                    Catatan Tindak Lanjut (Terlihat di Lacak Status Warga)
+                    Catatan Tindak Lanjut (Terlihat di Lacak Status &amp; Dashboard Warga)
                   </label>
                   <textarea
                     rows={3}
                     value={editNote}
                     onChange={(e) => setEditNote(e.target.value)}
-                    placeholder="Contoh: Armada truk sampah sudah dikerahkan pada 28 Nov 2026 dan lokasi telah bersih."
+                    placeholder="Contoh: Armada truk sampah sudah dikerahkan pada 1 Des 2026 dan lokasi telah bersih."
                     className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm"
                   />
                 </div>
 
-                <div className="flex items-center justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelected(null)}
-                    className="px-4 py-2.5 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 min-h-11"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand hover:bg-brand-light disabled:opacity-60 text-white text-sm font-bold min-h-11"
-                  >
-                    {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                    <span>Simpan Tindak Lanjut</span>
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                  {canDelete(selected.status) ? (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(selected)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold min-h-11"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>Hapus Pengaduan Ini</span>
+                    </button>
+                  ) : (
+                    <span className="text-xs text-gray-400">
+                      * Dapat dihapus setelah status Selesai atau Ditolak
+                    </span>
+                  )}
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelected(null)}
+                      className="px-4 py-2.5 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 min-h-11"
+                    >
+                      Tutup
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand hover:bg-brand-light disabled:opacity-60 text-white text-sm font-bold min-h-11"
+                    >
+                      {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                      <span>Simpan Tindak Lanjut</span>
+                    </button>
+                  </div>
                 </div>
               </form>
+
+              {/* Chat Section: ONLY for dashboard-account complaints */}
+              <div className="pt-4 border-t border-gray-200">
+                {selected.source === 'dashboard' ? (
+                  <AdminChatPanel
+                    contextType="complaint"
+                    refId={selected.id}
+                    title={`Chat Langsung dengan ${selected.reporter_name}`}
+                  />
+                ) : (
+                  <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-600">
+                    <strong>Fitur Chat Tidak Tersedia:</strong> Pengaduan ini dikirim melalui web publik tanpa akun warga. Gunakan tombol WhatsApp atau telepon pada nomor pelapor jika membutuhkan konfirmasi.
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>

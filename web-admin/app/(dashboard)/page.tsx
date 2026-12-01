@@ -11,6 +11,7 @@ import {
   MapPin,
   Megaphone,
   Briefcase,
+  FileCheck2,
   ArrowRight,
   Loader2,
 } from 'lucide-react';
@@ -22,6 +23,13 @@ interface DashboardData {
       baru: number;
       diproses: number;
       selesai: number;
+      ditolak: number;
+    };
+    submissions: {
+      total: number;
+      menunggu: number;
+      diproses: number;
+      disetujui: number;
       ditolak: number;
     };
     schedulesActive: number;
@@ -37,6 +45,7 @@ interface DashboardData {
     problem_type: string;
     kecamatan: string;
     status: string;
+    source: 'web' | 'dashboard';
     created_at: string;
   }[];
 }
@@ -74,7 +83,7 @@ export default function DashboardHomePage() {
     );
   }
 
-  const { complaints } = data.stats;
+  const { complaints, submissions } = data.stats;
   const maxCat = Math.max(1, ...data.byCategory.map((c) => c.count));
 
   return (
@@ -84,11 +93,11 @@ export default function DashboardHomePage() {
           Ringkasan Operasional DLH
         </h1>
         <p className="text-sm text-gray-600 mt-1">
-          Pantau pengaduan warga yang masuk serta kelola jadwal, lokasi TPS, pengumuman, dan layanan publik secara terpusat.
+          Pantau pengaduan warga, pengajuan layanan online, jadwal angkut, peta TPS, pengumuman, dan layanan publik secara terpusat.
         </p>
       </div>
 
-      {/* KPI Cards */}
+      {/* KPI Cards Pengaduan */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="p-5 bg-white rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
           <div>
@@ -131,6 +140,33 @@ export default function DashboardHomePage() {
         </div>
       </div>
 
+      {/* Pengajuan Layanan Online Summary */}
+      <Link
+        href="/pengajuan-layanan"
+        className="block p-5 bg-white rounded-xl border border-brand/25 hover:border-brand shadow-sm transition-colors"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-brand/10 text-brand flex items-center justify-center flex-shrink-0">
+              <FileCheck2 className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold text-gray-900">
+                Pengajuan Layanan Online Masyarakat
+              </h2>
+              <p className="text-xs text-gray-600">
+                Total {submissions.total} pengajuan &bull; {submissions.menunggu} Menunggu &bull;{' '}
+                {submissions.diproses} Diproses/Revisi &bull; {submissions.disetujui} Disetujui
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 text-sm font-bold text-brand">
+            <span>Tinjau Pengajuan</span>
+            <ArrowRight className="w-4 h-4" />
+          </span>
+        </div>
+      </Link>
+
       {/* Quick Module Counters */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Link href="/jadwal" className="p-4 bg-white rounded-xl border border-gray-200 hover:border-brand transition-colors flex items-center gap-3">
@@ -165,7 +201,6 @@ export default function DashboardHomePage() {
 
       {/* Two columns: Recent Complaints & Category Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Recent Complaints */}
         <div className="lg:col-span-2 bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-gray-900">Pengaduan Terbaru</h2>
@@ -194,6 +229,9 @@ export default function DashboardHomePage() {
                       <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-800 font-semibold">
                         {item.status}
                       </span>
+                      <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${item.source === 'dashboard' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600'}`}>
+                        {item.source === 'dashboard' ? 'Akun Warga' : 'Via Web'}
+                      </span>
                     </div>
                     <p className="text-sm font-bold text-gray-900 truncate mt-0.5">
                       {item.problem_type}
@@ -214,7 +252,6 @@ export default function DashboardHomePage() {
           )}
         </div>
 
-        {/* Category Breakdown */}
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-4">
           <h2 className="text-lg font-bold text-gray-900">Sebaran Jenis Masalah</h2>
           {data.byCategory.length === 0 ? (

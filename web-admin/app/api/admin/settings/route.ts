@@ -40,6 +40,7 @@ export async function PATCH(request: NextRequest) {
     'email_publik',
     'whatsapp',
     'whatsapp_formatted',
+    'enable_whatsapp',
     'facebook_url',
     'instagram_url',
     'youtube_url',

@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 import { getSupabaseServer } from '../../../lib/supabase';
+import { getSessionCitizen } from '../../../lib/citizen-auth';
 import { sendNewComplaintNotification } from '../../../lib/mailer';
+import { OUTSIDE_TANA_TORAJA_ERROR, isWithinTanaToraja } from '../../../lib/toraja-bounds';
 
 const ALLOWED_IMAGE_TYPES = new Map<string, string>([
   ['image/jpeg', 'jpg'],
@@ -47,11 +49,31 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const reporterName = String(formData.get('reporterName') || '').trim();
-  const reporterPhone = String(formData.get('reporterPhone') || '').trim();
+  const requestedSource = String(formData.get('source') || 'web');
+  const sessionCitizen = requestedSource === 'dashboard' ? await getSessionCitizen() : null;
+  if (requestedSource === 'dashboard' && !sessionCitizen) {
+    return NextResponse.json(
+      { error: 'Sesi akun warga tidak ditemukan. Silakan masuk kembali.' },
+      { status: 401 }
+    );
+  }
+
+  const source: 'web' | 'dashboard' = sessionCitizen ? 'dashboard' : 'web';
+  const reporterName = String(
+    formData.get('reporterName') || sessionCitizen?.nama || ''
+  ).trim();
+  const reporterPhone = String(
+    formData.get('reporterPhone') || sessionCitizen?.phone || ''
+  ).trim();
   const problemType = String(formData.get('problemType') || '').trim();
   const kecamatan = String(formData.get('kecamatan') || '').trim();
   const locationDetail = String(formData.get('locationDetail') || '').trim();
+  const rawLat = formData.get('locationLat');
+  const rawLng = formData.get('locationLng');
+  const parsedLat = rawLat !== null && String(rawLat).trim() !== '' ? Number(rawLat) : null;
+  const parsedLng = rawLng !== null && String(rawLng).trim() !== '' ? Number(rawLng) : null;
+  const locationLat = parsedLat !== null && Number.isFinite(parsedLat) ? parsedLat : null;
+  const locationLng = parsedLng !== null && Number.isFinite(parsedLng) ? parsedLng : null;
   const description = String(formData.get('description') || '').trim();
   const consentAccepted = String(formData.get('consentAccepted') || '') === 'true';
   const photoEntry = formData.get('photo');
@@ -81,6 +103,13 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+  if (
+    locationLat !== null &&
+    locationLng !== null &&
+    !isWithinTanaToraja(locationLat, locationLng)
+  ) {
+    return NextResponse.json({ error: OUTSIDE_TANA_TORAJA_ERROR }, { status: 400 });
+  }
   if (!description || description.length < 10) {
     return NextResponse.json(
       { error: 'Uraian laporan wajib diisi (minimal 10 karakter).' },
@@ -97,7 +126,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Generate unique registration number
   let registrationNumber = generateRegistrationNumber();
   for (let i = 0; i < 3; i++) {
     const { data: existing } = await supabase
@@ -109,7 +137,6 @@ export async function POST(request: NextRequest) {
     registrationNumber = generateRegistrationNumber();
   }
 
-  // Optional photo upload to Supabase Storage
   let photoUrl: string | null = null;
   if (photoEntry && typeof photoEntry === 'object' && 'arrayBuffer' in photoEntry && photoEntry.size > 0) {
     const ext = ALLOWED_IMAGE_TYPES.get(photoEntry.type);
@@ -155,17 +182,21 @@ export async function POST(request: NextRequest) {
     .from('complaints')
     .insert({
       registration_number: registrationNumber,
+      citizen_id: sessionCitizen?.id || null,
+      source,
       reporter_name: reporterName,
       reporter_phone: reporterPhone,
       problem_type: problemType,
       kecamatan,
       location_detail: locationDetail,
+      location_lat: locationLat,
+      location_lng: locationLng,
       description,
       photo_url: photoUrl,
       consent_accepted: true,
       status: 'Baru',
     })
-    .select('id, registration_number, status, created_at')
+    .select('id, registration_number, status, source, created_at')
     .single();
 
   if (insertError || !inserted) {
@@ -176,7 +207,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Kirim notifikasi email ke admin aktif via Gmail SMTP (non-blocking terhadap keberhasilan simpan)
   const formattedTime = new Intl.DateTimeFormat('id-ID', {
     dateStyle: 'full',
     timeStyle: 'short',
@@ -190,9 +220,12 @@ export async function POST(request: NextRequest) {
     problemType,
     kecamatan,
     locationDetail,
+    locationLat,
+    locationLng,
     description,
     photoUrl,
     createdAt: `${formattedTime} WITA`,
+    source,
   });
 
   if (mailRes.sent) {
@@ -207,6 +240,7 @@ export async function POST(request: NextRequest) {
       success: true,
       registrationNumber: inserted.registration_number,
       status: inserted.status,
+      source: inserted.source,
       createdAt: inserted.created_at,
       emailNotified: mailRes.sent,
     },

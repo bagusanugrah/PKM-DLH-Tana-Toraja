@@ -69,6 +69,26 @@ export async function DELETE(
   const guard = await requireAdminApi();
   if ('errorResponse' in guard) return guard.errorResponse;
 
+  const { data: existing, error: findErr } = await guard.supabase
+    .from('complaints')
+    .select('id, status')
+    .eq('id', params.id)
+    .maybeSingle();
+
+  if (findErr || !existing) {
+    return NextResponse.json({ error: 'Laporan pengaduan tidak ditemukan.' }, { status: 404 });
+  }
+
+  if (existing.status !== 'Selesai' && existing.status !== 'Ditolak') {
+    return NextResponse.json(
+      {
+        error:
+          'Hanya pengaduan dengan status "Selesai" atau "Ditolak" yang boleh dihapus.',
+      },
+      { status: 400 }
+    );
+  }
+
   const { error } = await guard.supabase
     .from('complaints')
     .delete()

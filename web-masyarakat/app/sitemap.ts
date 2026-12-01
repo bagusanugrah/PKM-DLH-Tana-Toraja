@@ -1,7 +1,8 @@
 import { MetadataRoute } from 'next';
+import { getPublicSiteUrl } from '../lib/site-url';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://dlh.tanatorajakab.go.id';
+  const baseUrl = getPublicSiteUrl();
 
   const routes = [
     '',

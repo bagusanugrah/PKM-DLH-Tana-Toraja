@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, useId } from 'react';
-import { ChevronDown, Download, CheckCircle, Clock, MapPin, DollarSign, ListOrdered } from 'lucide-react';
-import { Layanan } from '../content/layanan';
+import { useState } from 'react';
+import Link from 'next/link';
+import { ChevronDown, Download, CheckCircle, Clock, MapPin, DollarSign, ListOrdered, ArrowRight, Globe } from 'lucide-react';
+import type { ExtendedLayanan } from '../lib/services';
 import { FAQItem } from '../content/faq';
 
 interface ServiceAccordionProps {
-  items: Layanan[];
+  items: ExtendedLayanan[];
 }
 
 export function ServiceAccordion({ items }: ServiceAccordionProps) {
@@ -39,9 +40,17 @@ export function ServiceAccordion({ items }: ServiceAccordionProps) {
               className="w-full flex items-center justify-between p-5 sm:p-6 text-left min-h-11 focus-visible:ring-2 focus-visible:ring-brand"
             >
               <div className="pr-4">
-                <h3 className="text-lg font-bold text-gray-900 group-hover:text-brand">
-                  {layanan.nama}
-                </h3>
+                <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <h3 className="text-lg font-bold text-gray-900 group-hover:text-brand">
+                    {layanan.nama}
+                  </h3>
+                  {layanan.serviceMode === 'online' && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200">
+                      <Globe className="w-3 h-3" aria-hidden="true" />
+                      <span>Tersedia Online</span>
+                    </span>
+                  )}
+                </div>
                 <p className="text-sm text-gray-600 mt-1">
                   {layanan.deskripsi}
                 </p>
@@ -116,17 +125,33 @@ export function ServiceAccordion({ items }: ServiceAccordionProps) {
                   </ol>
                 </div>
 
-                {/* F12: Unduh Formulir if available */}
-                {layanan.formulirUrl && (
-                  <div className="pt-2">
-                    <a
-                      href={layanan.formulirUrl}
-                      download
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-brand hover:bg-brand-light text-white font-semibold text-sm min-h-11 transition-colors shadow-sm"
-                    >
-                      <Download className="w-4 h-4" aria-hidden="true" />
-                      <span>{layanan.formulirNama || 'Unduh Formulir Layanan'}</span>
-                    </a>
+                {/* F12 & Online Service CTA */}
+                {(layanan.formulirUrl || layanan.serviceMode === 'online') && (
+                  <div className="pt-2 flex flex-wrap items-center gap-3">
+                    {layanan.serviceMode === 'online' && (
+                      <Link
+                        href={
+                          layanan.dbId
+                            ? `/dashboard?tab=layanan&service=${encodeURIComponent(layanan.dbId)}`
+                            : '/dashboard?tab=layanan'
+                        }
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm min-h-11 transition-colors shadow-sm"
+                      >
+                        <span>Ajukan Secara Online (Dashboard Warga)</span>
+                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                      </Link>
+                    )}
+
+                    {layanan.formulirUrl && (
+                      <a
+                        href={layanan.formulirUrl}
+                        download
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-brand hover:bg-brand-light text-white font-semibold text-sm min-h-11 transition-colors shadow-sm"
+                      >
+                        <Download className="w-4 h-4" aria-hidden="true" />
+                        <span>{layanan.formulirNama || 'Unduh Formulir Layanan'}</span>
+                      </a>
+                    )}
                   </div>
                 )}
               </div>

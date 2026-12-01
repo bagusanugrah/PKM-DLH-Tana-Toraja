@@ -3,9 +3,11 @@ import './globals.css';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { getSiteBundle } from '../lib/api';
+import { getSessionCitizen } from '../lib/citizen-auth';
+import { getPublicSiteUrl } from '../lib/site-url';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
+  metadataBase: new URL(getPublicSiteUrl()),
   title: {
     default: 'Dinas Lingkungan Hidup Kabupaten Tana Toraja',
     template: '%s | DLH Kabupaten Tana Toraja',
@@ -38,12 +40,12 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { site } = await getSiteBundle();
+  const [{ site }, citizen] = await Promise.all([getSiteBundle(), getSessionCitizen()]);
 
   return (
     <html lang="id">
       <body className="min-h-screen flex flex-col bg-white text-gray-900 font-sans antialiased overflow-x-hidden">
-        <Header site={site} />
+        <Header site={site} citizenName={citizen?.nama || null} />
         <main id="main-content" className="flex-1">
           {children}
         </main>

@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2, Loader2, X, CheckCircle2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Loader2, X, CheckCircle2, Globe, FileText } from 'lucide-react';
 import { DynamicListInput } from '../../../components/DynamicListInput';
+import { OnlineServiceBuilder } from '../../../components/OnlineServiceBuilder';
+import type { ServiceStepConfig } from '../../../lib/service-types';
 
 interface ServiceRow {
   id: string;
@@ -15,6 +17,9 @@ interface ServiceRow {
   tempat: string;
   formulir_url: string | null;
   formulir_nama: string | null;
+  service_mode: 'static' | 'online';
+  requires_result_document: boolean;
+  online_steps: ServiceStepConfig[];
   sort_order: number;
   active: boolean;
 }
@@ -34,6 +39,12 @@ export default function LayananAdminPage() {
   const [tempat, setTempat] = useState('');
   const [formulirUrl, setFormulirUrl] = useState('');
   const [formulirNama, setFormulirNama] = useState('');
+
+  // Mode statis vs layanan online custom
+  const [serviceMode, setServiceMode] = useState<'static' | 'online'>('static');
+  const [requiresResultDoc, setRequiresResultDoc] = useState(true);
+  const [onlineSteps, setOnlineSteps] = useState<ServiceStepConfig[]>([]);
+
   const [active, setActive] = useState(true);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -64,6 +75,9 @@ export default function LayananAdminPage() {
     setTempat('Loket Pelayanan DLH Tana Toraja');
     setFormulirUrl('');
     setFormulirNama('');
+    setServiceMode('static');
+    setRequiresResultDoc(true);
+    setOnlineSteps([]);
     setActive(true);
     setModalOpen(true);
   };
@@ -79,6 +93,9 @@ export default function LayananAdminPage() {
     setTempat(row.tempat);
     setFormulirUrl(row.formulir_url || '');
     setFormulirNama(row.formulir_nama || '');
+    setServiceMode(row.service_mode === 'online' ? 'online' : 'static');
+    setRequiresResultDoc(Boolean(row.requires_result_document));
+    setOnlineSteps(Array.isArray(row.online_steps) ? row.online_steps : []);
     setActive(row.active);
     setModalOpen(true);
   };
@@ -97,6 +114,9 @@ export default function LayananAdminPage() {
         tempat,
         formulir_url: formulirUrl.trim() || null,
         formulir_nama: formulirNama.trim() || null,
+        service_mode: serviceMode,
+        requires_result_document: serviceMode === 'online' ? requiresResultDoc : false,
+        online_steps: serviceMode === 'online' ? onlineSteps : [],
         active,
       };
       const url = editing ? `/api/admin/services/${editing.id}` : '/api/admin/services';
@@ -129,7 +149,7 @@ export default function LayananAdminPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-gray-900">Manajemen Layanan Publik</h1>
           <p className="text-sm text-gray-600 mt-1">
-            Kelola daftar layanan, syarat berkas, alur, biaya, dan tautan unduhan formulir.
+            Pilih mode <strong>Info Statis</strong> (tampil di halaman Layanan web publik) atau <strong>Layanan Online Custom</strong> agar masyarakat dapat mendaftar langsung di Dashboard Warga.
           </p>
         </div>
         <button
@@ -159,10 +179,21 @@ export default function LayananAdminPage() {
           {items.map((row) => (
             <div key={row.id} className="p-5 bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className={`text-xs px-2 py-0.5 rounded-full font-bold ${row.active ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600'}`}>
                     {row.active ? 'Aktif' : 'Nonaktif'}
                   </span>
+                  {row.service_mode === 'online' ? (
+                    <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full font-bold bg-blue-100 text-blue-800">
+                      <Globe className="w-3 h-3" />
+                      Layanan Online ({(row.online_steps || []).length} Tahap)
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full font-semibold bg-gray-100 text-gray-700">
+                      <FileText className="w-3 h-3" />
+                      Info Statis
+                    </span>
+                  )}
                   <span className="text-xs text-gray-500">Biaya: {row.biaya}</span>
                 </div>
                 <h2 className="text-base font-bold text-gray-900">{row.nama}</h2>
@@ -193,8 +224,8 @@ export default function LayananAdminPage() {
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-200">
-            <div className="sticky top-0 bg-white px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-gray-200">
+            <div className="sticky top-0 bg-white px-6 py-4 border-b border-gray-200 flex items-center justify-between z-10">
               <h2 className="text-lg font-extrabold text-gray-900">
                 {editing ? 'Edit Layanan Publik' : 'Tambah Layanan Publik'}
               </h2>
@@ -202,68 +233,137 @@ export default function LayananAdminPage() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-bold text-gray-800 mb-1">Nama Layanan</label>
-                <input type="text" required value={nama} onChange={(e) => setNama(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-800 mb-1">Deskripsi Singkat</label>
-                <textarea rows={2} required value={deskripsi} onChange={(e) => setDeskripsi(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
-              </div>
-              <div className="space-y-5 pt-1">
-                <DynamicListInput
-                  label="Syarat Berkas"
-                  helperText="Isi satu syarat per kotak, lalu klik Tambah Syarat untuk menambahkan poin berikutnya."
-                  items={syaratList}
-                  onChange={setSyaratList}
-                  placeholder="Contoh: Fotokopi KTP pemohon"
-                  addLabel="Tambah Syarat"
-                />
-                <DynamicListInput
-                  label="Alur Pengajuan"
-                  helperText="Urutan langkah dari awal hingga layanan selesai."
-                  items={alurList}
-                  onChange={setAlurList}
-                  placeholder="Contoh: Pemohon menyerahkan berkas ke loket DLH"
-                  addLabel="Tambah Langkah Alur"
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-1">Biaya</label>
-                  <input type="text" required value={biaya} onChange={(e) => setBiaya(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-1">Lama Proses</label>
-                  <input type="text" required value={lamaProses} onChange={(e) => setLamaProses(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-800 mb-1">Tempat Pengajuan</label>
-                <input type="text" required value={tempat} onChange={(e) => setTempat(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-1">URL Formulir PDF (Opsional)</label>
-                  <input type="text" value={formulirUrl} onChange={(e) => setFormulirUrl(e.target.value)} placeholder="/formulir/contoh.pdf" className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-1">Label Tombol Unduh</label>
-                  <input type="text" value={formulirNama} onChange={(e) => setFormulirNama(e.target.value)} placeholder="Formulir Permohonan (PDF)" className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+
+            <form onSubmit={handleSubmit} className="p-6 space-y-5">
+              {/* Pilihan Mode Layanan */}
+              <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
+                <span className="block text-sm font-extrabold text-gray-900">
+                  Mode Penyelenggaraan Layanan
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setServiceMode('static')}
+                    className={`p-3.5 rounded-xl border-2 text-left transition-all ${
+                      serviceMode === 'static'
+                        ? 'border-brand bg-white shadow-sm'
+                        : 'border-gray-200 bg-white/60 hover:border-gray-300'
+                    }`}
+                  >
+                    <span className="text-sm font-bold text-gray-900 block">
+                      Info Statis Saja
+                    </span>
+                    <span className="text-xs text-gray-600 mt-0.5 block">
+                      Hanya tampil sebagai informasi syarat &amp; alur di halaman web masyarakat (pengajuan dilakukan langsung di loket).
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setServiceMode('online')}
+                    className={`p-3.5 rounded-xl border-2 text-left transition-all ${
+                      serviceMode === 'online'
+                        ? 'border-brand bg-white shadow-sm'
+                        : 'border-gray-200 bg-white/60 hover:border-gray-300'
+                    }`}
+                  >
+                    <span className="text-sm font-bold text-brand block">
+                      Layanan Online (Full Custom)
+                    </span>
+                    <span className="text-xs text-gray-600 mt-0.5 block">
+                      Info tampil di web + warga bisa daftar online di Dashboard dengan alur &amp; formulir custom, chat admin, serta unduh surat hasil.
+                    </span>
+                  </button>
                 </div>
               </div>
+
+              {/* Informasi Dasar Layanan (muncul di web masyarakat untuk kedua mode) */}
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-bold text-gray-800 mb-1">Nama Layanan</label>
+                  <input type="text" required value={nama} onChange={(e) => setNama(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-gray-800 mb-1">Deskripsi Singkat</label>
+                  <textarea rows={2} required value={deskripsi} onChange={(e) => setDeskripsi(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
+                </div>
+
+                <div className="space-y-5 pt-1">
+                  <DynamicListInput
+                    label="Syarat Berkas (Tampil di Web Informasi Layanan)"
+                    helperText="Isi satu syarat per kotak, lalu klik Tambah Syarat untuk menambahkan poin berikutnya."
+                    items={syaratList}
+                    onChange={setSyaratList}
+                    placeholder="Contoh: Fotokopi KTP pemohon"
+                    addLabel="Tambah Syarat"
+                  />
+                  <DynamicListInput
+                    label="Alur Ringkas (Tampil di Web Informasi Layanan)"
+                    helperText="Urutan langkah ringkas dari awal hingga selesai."
+                    items={alurList}
+                    onChange={setAlurList}
+                    placeholder="Contoh: Pemohon menyerahkan berkas"
+                    addLabel="Tambah Langkah Alur"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-bold text-gray-800 mb-1">Biaya</label>
+                    <input type="text" required value={biaya} onChange={(e) => setBiaya(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-800 mb-1">Lama Proses</label>
+                    <input type="text" required value={lamaProses} onChange={(e) => setLamaProses(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-gray-800 mb-1">Tempat Pengajuan</label>
+                  <input type="text" required value={tempat} onChange={(e) => setTempat(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-bold text-gray-800 mb-1">URL Formulir PDF (Opsional)</label>
+                    <input type="text" value={formulirUrl} onChange={(e) => setFormulirUrl(e.target.value)} placeholder="/formulir/contoh.pdf" className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-800 mb-1">Label Tombol Unduh</label>
+                    <input type="text" value={formulirNama} onChange={(e) => setFormulirNama(e.target.value)} placeholder="Formulir Permohonan (PDF)" className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Online Service Custom Builder (Hanya jika mode === 'online') */}
+              {serviceMode === 'online' && (
+                <div className="space-y-4 pt-2 border-t border-gray-200">
+                  <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-semibold text-emerald-950 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={requiresResultDoc}
+                      onChange={(e) => setRequiresResultDoc(e.target.checked)}
+                      className="w-4 h-4 mt-0.5 rounded text-brand"
+                    />
+                    <span>
+                      Layanan ini menerbitkan surat / dokumen hasil (admin dapat mengunggah file surat resmi saat menyetujui pengajuan untuk diunduh warga).
+                    </span>
+                  </label>
+
+                  <OnlineServiceBuilder steps={onlineSteps} onChange={setOnlineSteps} />
+                </div>
+              )}
+
               <label className="flex items-center gap-2 text-sm font-semibold text-gray-800 cursor-pointer">
                 <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="w-4 h-4 rounded text-brand" />
                 <span>Tampilkan di Website Masyarakat (Aktif)</span>
               </label>
+
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2.5 rounded-lg border border-gray-300 text-sm font-semibold min-h-11">
                   Batal
                 </button>
                 <button type="submit" disabled={saving} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand hover:bg-brand-light text-white text-sm font-bold min-h-11">
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>Simpan</span>
+                  <span>Simpan Layanan</span>
                 </button>
               </div>
             </form>

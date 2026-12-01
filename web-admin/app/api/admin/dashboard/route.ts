@@ -11,6 +11,7 @@ export async function GET() {
 
   const [
     complaintsRes,
+    submissionsRes,
     schedulesRes,
     locationsRes,
     announcementsRes,
@@ -18,8 +19,11 @@ export async function GET() {
   ] = await Promise.all([
     supabase
       .from('complaints')
-      .select('id, registration_number, reporter_name, problem_type, kecamatan, status, created_at')
+      .select('id, registration_number, reporter_name, problem_type, kecamatan, status, source, created_at')
       .order('created_at', { ascending: false }),
+    supabase
+      .from('service_submissions')
+      .select('id, status'),
     supabase.from('schedules').select('id', { count: 'exact', head: true }).eq('active', true),
     supabase.from('locations').select('id', { count: 'exact', head: true }).eq('active', true),
     supabase.from('announcements').select('id', { count: 'exact', head: true }).eq('active', true),
@@ -35,7 +39,15 @@ export async function GET() {
     ditolak: allComplaints.filter((c) => c.status === 'Ditolak').length,
   };
 
-  // Breakdown by problem type
+  const allSubs = submissionsRes.data || [];
+  const submissionCounts = {
+    total: allSubs.length,
+    menunggu: allSubs.filter((s) => s.status === 'Menunggu').length,
+    diproses: allSubs.filter((s) => s.status === 'Diproses' || s.status === 'Perlu Perbaikan').length,
+    disetujui: allSubs.filter((s) => s.status === 'Disetujui').length,
+    ditolak: allSubs.filter((s) => s.status === 'Ditolak').length,
+  };
+
   const categoryMap: Record<string, number> = {};
   for (const c of allComplaints) {
     const key = c.problem_type || 'Lainnya';
@@ -50,6 +62,7 @@ export async function GET() {
     admin: guard.admin,
     stats: {
       complaints: statusCounts,
+      submissions: submissionCounts,
       schedulesActive: schedulesRes.count || 0,
       locationsActive: locationsRes.count || 0,
       announcementsActive: announcementsRes.count || 0,

@@ -2,12 +2,19 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { UserCircle2 } from 'lucide-react';
 import { NavMenu } from './NavMenu';
 import { TextSizeControl } from './TextSizeControl';
 import { TongkonanIcon } from './TorajaOrnament';
 import { siteConfig, SiteConfig } from '../content/site';
 
-export function Header({ site = siteConfig }: { site?: SiteConfig }) {
+export function Header({
+  site = siteConfig,
+  citizenName = null,
+}: {
+  site?: SiteConfig;
+  citizenName?: string | null;
+}) {
   const pathname = usePathname();
   const isHomePage = pathname === '/';
 
@@ -25,49 +32,53 @@ export function Header({ site = siteConfig }: { site?: SiteConfig }) {
         {/* Top small official banner */}
         <div className="bg-brand-darker text-white text-xs px-4 py-1 flex items-center justify-between">
           <div className="container mx-auto flex items-center justify-between">
-            <span className="font-medium tracking-wide">
-              {site.pemerintah}
-            </span>
-            <span className="hidden sm:inline-block text-gray-200">
-              {site.jamLayanan}
-            </span>
+            <span className="font-medium tracking-wide">{site.pemerintah}</span>
+            <span className="hidden sm:inline-block text-gray-200">{site.jamLayanan}</span>
           </div>
         </div>
 
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-20 gap-3">
+          <div className="flex items-center justify-between h-20 gap-2 sm:gap-3">
             {/* Logo and Department Name */}
             <Link
               href="/"
-              className="flex items-center gap-3 focus-visible:rounded-md group py-1"
+              className="flex items-center gap-2.5 sm:gap-3 focus-visible:rounded-md group py-1 min-w-0"
               aria-label="Kembali ke Beranda DLH Tana Toraja"
             >
-              <div className="w-11 h-11 rounded-lg bg-brand flex items-center justify-center text-white shadow-md flex-shrink-0 group-hover:bg-brand-light transition-colors">
-                <TongkonanIcon className="w-7 h-7 text-white" />
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg bg-brand flex items-center justify-center text-white shadow-md flex-shrink-0 group-hover:bg-brand-light transition-colors">
+                <TongkonanIcon className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
               </div>
-              <div className="flex flex-col">
-                <span className="font-bold text-gray-900 text-base sm:text-lg leading-tight group-hover:text-brand transition-colors">
+              <div className="flex flex-col min-w-0">
+                <span className="font-bold text-gray-900 text-sm sm:text-lg leading-tight group-hover:text-brand transition-colors truncate">
                   DLH Tana Toraja
                 </span>
-                <span className="text-xs text-gray-600 hidden sm:inline-block leading-normal">
+                <span className="text-xs text-gray-600 hidden sm:inline-block leading-normal truncate">
                   Dinas Lingkungan Hidup Kabupaten Tana Toraja
                 </span>
               </div>
             </Link>
 
-            {/* Right actions: Desktop Nav + Text Size + F02 Pengaduan Button + Mobile Nav */}
-            <div className="flex items-center gap-2 sm:gap-3">
+            {/* Right actions */}
+            <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
               <div className="hidden lg:block">
-                <NavMenu />
+                <NavMenu isLoggedIn={Boolean(citizenName)} />
               </div>
 
-              {/* Text Size Accessibility Control (K10) */}
               <TextSizeControl />
+
+              {/* Akun / Dashboard Warga Button (desktop & tablet) */}
+              <Link
+                href={citizenName ? '/dashboard' : '/masuk'}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-gray-300 bg-gray-50 hover:bg-gray-100 text-gray-800 font-semibold text-sm min-h-11 transition-colors"
+              >
+                <UserCircle2 className="w-4 h-4 text-brand" aria-hidden="true" />
+                <span>{citizenName ? 'Dashboard' : 'Masuk'}</span>
+              </Link>
 
               {/* F02 Pengaduan Button: Always visible on all screens */}
               <Link
                 href="/pengaduan"
-                className={`inline-flex items-center justify-center px-3.5 sm:px-4 py-2 rounded-md font-semibold text-sm sm:text-base min-h-11 min-w-11 transition-all ${
+                className={`inline-flex items-center justify-center px-3 sm:px-4 py-2 rounded-md font-semibold text-sm sm:text-base min-h-11 min-w-11 transition-all ${
                   isHomePage
                     ? 'border-2 border-brand text-brand hover:bg-brand hover:text-white'
                     : 'bg-brand hover:bg-brand-light text-white shadow-sm'
@@ -79,7 +90,7 @@ export function Header({ site = siteConfig }: { site?: SiteConfig }) {
 
               {/* Mobile menu trigger */}
               <div className="lg:hidden">
-                <NavMenu />
+                <NavMenu isLoggedIn={Boolean(citizenName)} />
               </div>
             </div>
           </div>

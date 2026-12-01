@@ -35,6 +35,7 @@ export async function fetchSiteBundle(): Promise<DynamicSiteBundle> {
             email: data.email_publik || siteConfig.email,
             whatsapp: data.whatsapp || siteConfig.whatsapp,
             whatsappFormatted: data.whatsapp_formatted || siteConfig.whatsappFormatted,
+            enableWhatsapp: data.enable_whatsapp !== undefined ? Boolean(data.enable_whatsapp) : true,
             social: {
               facebook: data.facebook_url ?? siteConfig.social.facebook,
               instagram: data.instagram_url ?? siteConfig.social.instagram,

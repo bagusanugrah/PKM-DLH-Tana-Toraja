@@ -1,6 +1,6 @@
 -- =============================================================================
--- SKEMA DATABASE SUPABASE - SISTEM INFORMASI & PENGADUAN DLH TANA TORAJA
--- Jalankan script ini di Supabase Dashboard -> SQL Editor
+-- SKEMA DATABASE SUPABASE - SISTEM INFORMASI & PENGADUAN DLH TANA TORAJA (v3)
+-- Idempotent: aman dijalankan ulang di Supabase Dashboard -> SQL Editor
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
@@ -39,15 +39,58 @@ CREATE TABLE IF NOT EXISTS public.admin_password_resets (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 4. Tabel Pengaduan Warga (F18-F24)
+-- 4. Tabel Akun Masyarakat (Dibuat HANYA setelah verifikasi OTP pendaftaran berhasil)
+CREATE TABLE IF NOT EXISTS public.citizen_users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  nama TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  kecamatan TEXT NOT NULL DEFAULT '',
+  alamat TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 5. Tabel OTP Pendaftaran Akun Masyarakat (Pending sebelum akun terbuat)
+CREATE TABLE IF NOT EXISTS public.citizen_registration_otps (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT NOT NULL,
+  nama TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  kecamatan TEXT NOT NULL DEFAULT '',
+  alamat TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL,
+  otp_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 6. Tabel Token Reset Password Akun Masyarakat
+CREATE TABLE IF NOT EXISTS public.citizen_password_resets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  citizen_id UUID NOT NULL REFERENCES public.citizen_users(id) ON DELETE CASCADE,
+  token_hash TEXT UNIQUE NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 7. Tabel Pengaduan Warga (F18-F24 + penanda Web vs Dashboard)
 CREATE TABLE IF NOT EXISTS public.complaints (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   registration_number TEXT UNIQUE NOT NULL,
+  citizen_id UUID REFERENCES public.citizen_users(id) ON DELETE SET NULL,
+  source TEXT NOT NULL DEFAULT 'web' CHECK (source IN ('web', 'dashboard')),
   reporter_name TEXT NOT NULL,
   reporter_phone TEXT NOT NULL,
   problem_type TEXT NOT NULL,
   kecamatan TEXT NOT NULL DEFAULT '',
   location_detail TEXT NOT NULL,
+  location_lat DOUBLE PRECISION,
+  location_lng DOUBLE PRECISION,
   description TEXT NOT NULL,
   photo_url TEXT,
   consent_accepted BOOLEAN NOT NULL DEFAULT true,
@@ -60,7 +103,27 @@ CREATE TABLE IF NOT EXISTS public.complaints (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 5. Tabel Jadwal Angkut Sampah (F13, F14, F17)
+-- Migrasi aman untuk tabel complaints yang sudah ada sebelumnya
+ALTER TABLE public.complaints
+  ADD COLUMN IF NOT EXISTS citizen_id UUID REFERENCES public.citizen_users(id) ON DELETE SET NULL;
+ALTER TABLE public.complaints
+  ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'web';
+ALTER TABLE public.complaints
+  ADD COLUMN IF NOT EXISTS location_lat DOUBLE PRECISION;
+ALTER TABLE public.complaints
+  ADD COLUMN IF NOT EXISTS location_lng DOUBLE PRECISION;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'complaints_source_check'
+  ) THEN
+    ALTER TABLE public.complaints
+      ADD CONSTRAINT complaints_source_check CHECK (source IN ('web', 'dashboard'));
+  END IF;
+END $$;
+
+-- 8. Tabel Jadwal Angkut Sampah (F13, F14, F17)
 CREATE TABLE IF NOT EXISTS public.schedules (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   kecamatan TEXT NOT NULL,
@@ -73,7 +136,7 @@ CREATE TABLE IF NOT EXISTS public.schedules (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 6. Tabel Lokasi TPS, TPS3R & Bank Sampah (F15, F16)
+-- 9. Tabel Lokasi TPS, TPS3R & Bank Sampah (F15, F16)
 CREATE TABLE IF NOT EXISTS public.locations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   nama TEXT NOT NULL,
@@ -87,7 +150,7 @@ CREATE TABLE IF NOT EXISTS public.locations (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 7. Tabel Pengumuman Dinas (F09)
+-- 10. Tabel Pengumuman Dinas (F09)
 CREATE TABLE IF NOT EXISTS public.announcements (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   judul TEXT NOT NULL,
@@ -98,7 +161,7 @@ CREATE TABLE IF NOT EXISTS public.announcements (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 8. Tabel Layanan Publik (F11, F12)
+-- 11. Tabel Layanan Publik (Mendukung mode Statis maupun Layanan Online Full-Custom)
 CREATE TABLE IF NOT EXISTS public.services (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   slug TEXT UNIQUE NOT NULL,
@@ -111,13 +174,68 @@ CREATE TABLE IF NOT EXISTS public.services (
   tempat TEXT NOT NULL,
   formulir_url TEXT,
   formulir_nama TEXT,
+  service_mode TEXT NOT NULL DEFAULT 'static' CHECK (service_mode IN ('static', 'online')),
+  requires_result_document BOOLEAN NOT NULL DEFAULT false,
+  online_steps JSONB NOT NULL DEFAULT '[]'::jsonb,
   sort_order INTEGER NOT NULL DEFAULT 0,
   active BOOLEAN NOT NULL DEFAULT true,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 9. Tabel Pengaturan & Profil Dinas (F03, F04, F10)
+ALTER TABLE public.services
+  ADD COLUMN IF NOT EXISTS service_mode TEXT NOT NULL DEFAULT 'static';
+ALTER TABLE public.services
+  ADD COLUMN IF NOT EXISTS requires_result_document BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.services
+  ADD COLUMN IF NOT EXISTS online_steps JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'services_mode_check'
+  ) THEN
+    ALTER TABLE public.services
+      ADD CONSTRAINT services_mode_check CHECK (service_mode IN ('static', 'online'));
+  END IF;
+END $$;
+
+-- 12. Tabel Pengajuan Layanan Online Masyarakat
+CREATE TABLE IF NOT EXISTS public.service_submissions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  registration_number TEXT UNIQUE NOT NULL,
+  service_id UUID NOT NULL REFERENCES public.services(id) ON DELETE CASCADE,
+  citizen_id UUID NOT NULL REFERENCES public.citizen_users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'Menunggu' CHECK (status IN ('Menunggu', 'Diproses', 'Perlu Perbaikan', 'Disetujui', 'Ditolak')),
+  current_step_index INTEGER NOT NULL DEFAULT 0,
+  step_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  step_statuses JSONB NOT NULL DEFAULT '{}'::jsonb,
+  admin_note TEXT NOT NULL DEFAULT '',
+  assigned_officer TEXT NOT NULL DEFAULT '',
+  result_document_url TEXT,
+  result_document_name TEXT,
+  approved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 13. Tabel Chat Masyarakat <-> Admin (Untuk Pengaduan Akun Dashboard & Pengajuan Layanan Online)
+CREATE TABLE IF NOT EXISTS public.chat_messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  context_type TEXT NOT NULL CHECK (context_type IN ('complaint', 'service_submission')),
+  complaint_id UUID REFERENCES public.complaints(id) ON DELETE CASCADE,
+  submission_id UUID REFERENCES public.service_submissions(id) ON DELETE CASCADE,
+  sender_role TEXT NOT NULL CHECK (sender_role IN ('citizen', 'admin')),
+  sender_name TEXT NOT NULL,
+  message TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT chat_context_ref_check CHECK (
+    (context_type = 'complaint' AND complaint_id IS NOT NULL AND submission_id IS NULL) OR
+    (context_type = 'service_submission' AND submission_id IS NOT NULL AND complaint_id IS NULL)
+  )
+);
+
+-- 14. Tabel Pengaturan & Profil Dinas (F03, F04, F10)
 CREATE TABLE IF NOT EXISTS public.site_settings (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   nama_dinas TEXT NOT NULL DEFAULT 'Dinas Lingkungan Hidup Kabupaten Tana Toraja',
@@ -129,6 +247,7 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
   email_publik TEXT NOT NULL,
   whatsapp TEXT NOT NULL,
   whatsapp_formatted TEXT NOT NULL,
+  enable_whatsapp BOOLEAN NOT NULL DEFAULT true,
   facebook_url TEXT DEFAULT '',
   instagram_url TEXT DEFAULT '',
   youtube_url TEXT DEFAULT '',
@@ -140,16 +259,27 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+ALTER TABLE public.site_settings
+  ADD COLUMN IF NOT EXISTS enable_whatsapp BOOLEAN NOT NULL DEFAULT true;
+
 -- =============================================================================
 -- INDEXES
 -- =============================================================================
 CREATE INDEX IF NOT EXISTS idx_complaints_status ON public.complaints(status);
+CREATE INDEX IF NOT EXISTS idx_complaints_source ON public.complaints(source);
+CREATE INDEX IF NOT EXISTS idx_complaints_citizen ON public.complaints(citizen_id);
 CREATE INDEX IF NOT EXISTS idx_complaints_created_at ON public.complaints(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_complaints_reg_num ON public.complaints(registration_number);
 CREATE INDEX IF NOT EXISTS idx_schedules_kecamatan ON public.schedules(kecamatan);
 CREATE INDEX IF NOT EXISTS idx_locations_jenis ON public.locations(jenis);
 CREATE INDEX IF NOT EXISTS idx_announcements_active ON public.announcements(active, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_admin_otps_admin ON public.admin_otps(admin_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_citizen_otps_email ON public.citizen_registration_otps(email, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_submissions_citizen ON public.service_submissions(citizen_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_submissions_service ON public.service_submissions(service_id, status);
+CREATE INDEX IF NOT EXISTS idx_submissions_status ON public.service_submissions(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_chat_complaint ON public.chat_messages(complaint_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_chat_submission ON public.chat_messages(submission_id, created_at ASC);
 
 -- =============================================================================
 -- ROW LEVEL SECURITY (RLS)
@@ -157,7 +287,12 @@ CREATE INDEX IF NOT EXISTS idx_admin_otps_admin ON public.admin_otps(admin_id, c
 ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_otps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_password_resets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.citizen_users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.citizen_registration_otps ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.citizen_password_resets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.complaints ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.service_submissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.schedules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.locations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
@@ -185,11 +320,11 @@ DROP POLICY IF EXISTS "Public read site settings" ON public.site_settings;
 CREATE POLICY "Public read site settings" ON public.site_settings
   FOR SELECT TO anon USING (true);
 
--- Catatan: Tabel admin_users, admin_otps, admin_password_resets, dan complaints
--- TIDAK memiliki policy anon sama sekali. Akses hanya lewat server-side Next.js (service_role).
+-- Catatan: Semua tabel privat (admin_*, citizen_*, complaints, service_submissions, chat_messages)
+-- TIDAK memiliki policy anon sama sekali. Seluruh akses dilakukan lewat server Next.js (service_role).
 
 -- =============================================================================
--- STORAGE BUCKET UNTUK FOTO BUKTI PENGADUAN
+-- STORAGE BUCKETS
 -- =============================================================================
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
@@ -201,16 +336,35 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'service-attachments',
+  'service-attachments',
+  true,
+  10485760,
+  ARRAY['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'service-results',
+  'service-results',
+  true,
+  10485760,
+  ARRAY['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+)
+ON CONFLICT (id) DO NOTHING;
+
 DROP POLICY IF EXISTS "Public read complaint photos" ON storage.objects;
 CREATE POLICY "Public read complaint photos" ON storage.objects
-  FOR SELECT TO public USING (bucket_id = 'complaint-photos');
+  FOR SELECT TO public USING (bucket_id IN ('complaint-photos', 'service-attachments', 'service-results'));
 
 -- =============================================================================
 -- SEED DATA DEFAULT
 -- =============================================================================
 
 -- 1. Default Admin (Email dummy: admin@dlh-toraja.local | Password: AdminDLH2026!)
--- Wajib ganti email dengan verifikasi OTP di Dashboard Admin setelah login pertama.
 INSERT INTO public.admin_users (email, password_hash, nama, jabatan, is_default_email)
 VALUES (
   'admin@dlh-toraja.local',
@@ -246,7 +400,7 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
--- 3. Seed Jadwal Angkut Sampah (hanya jika tabel masih kosong)
+-- 3. Seed Jadwal Angkut Sampah
 INSERT INTO public.schedules (kecamatan, wilayah, hari, jam, titik_kumpul)
 SELECT v.kecamatan, v.wilayah, v.hari, v.jam, v.titik_kumpul
 FROM (VALUES
@@ -265,7 +419,7 @@ FROM (VALUES
 ) AS v(kecamatan, wilayah, hari, jam, titik_kumpul)
 WHERE NOT EXISTS (SELECT 1 FROM public.schedules LIMIT 1);
 
--- 4. Seed Lokasi TPS, TPS3R & Bank Sampah (hanya jika tabel masih kosong)
+-- 4. Seed Lokasi TPS, TPS3R & Bank Sampah
 INSERT INTO public.locations (nama, jenis, alamat, jam_buka, lat, lng)
 SELECT v.nama, v.jenis, v.alamat, v.jam_buka, v.lat, v.lng
 FROM (VALUES
@@ -281,21 +435,22 @@ FROM (VALUES
 ) AS v(nama, jenis, alamat, jam_buka, lat, lng)
 WHERE NOT EXISTS (SELECT 1 FROM public.locations LIMIT 1);
 
--- 5. Seed Layanan Publik (hanya jika tabel masih kosong)
-INSERT INTO public.services (slug, nama, deskripsi, syarat, alur, biaya, lama_proses, tempat, formulir_url, formulir_nama, sort_order)
-SELECT v.slug, v.nama, v.deskripsi, v.syarat::jsonb, v.alur::jsonb, v.biaya, v.lama_proses, v.tempat, v.formulir_url, v.formulir_nama, v.sort_order
+-- 5. Seed Layanan Publik
+INSERT INTO public.services (slug, nama, deskripsi, syarat, alur, biaya, lama_proses, tempat, formulir_url, formulir_nama, service_mode, sort_order)
+SELECT v.slug, v.nama, v.deskripsi, v.syarat::jsonb, v.alur::jsonb, v.biaya, v.lama_proses, v.tempat, v.formulir_url, v.formulir_nama, v.service_mode, v.sort_order
 FROM (VALUES
   (
     'layanan-pengaduan',
     'Pengaduan Masalah Lingkungan & Sampah Liar',
     'Layanan penanganan laporan tumpukan sampah, pembakaran sampah liar, dan pencemaran air atau udara dari warga.',
     '["Identitas pelapor (Nama dan Nomor HP aktif).","Lokasi kejadian yang jelas (dilengkapi patokan atau nama jalan/kelurahan/lembang).","Uraian singkat masalah yang terjadi.","Foto bukti keadaan di lokasi (dapat diunggah langsung di formulir pengaduan)."]',
-    '["Warga mengisi formulir pengaduan online langsung di website DLH Tana Toraja dan mendapatkan nomor registrasi.","Petugas menerima notifikasi email dan memverifikasi laporan di dashboard dinas.","Tim penanganan lapangan diterjunkan untuk survei atau pengangkutan sampah.","Warga dapat memantau status laporan melalui fitur Lacak Status menggunakan nomor registrasi."]',
+    '["Warga mengisi formulir pengaduan online langsung di website DLH Tana Toraja dan mendapatkan nomor registrasi.","Petugas menerima notifikasi email dan memverifikasi laporan di dashboard dinas.","Tim penanganan lapangan diterjunkan untuk survei atau pengangkutan sampah.","Warga dapat memantau status laporan melalui fitur Lacak Status atau Dashboard Warga."]',
     'Gratis (Tidak dipungut biaya)',
     '1–3 hari kerja (tergantung tingkat urgensi dan lokasi)',
-    'Online via Halaman Pengaduan Website DLH / Kantor DLH Tana Toraja',
+    'Online via Halaman Pengaduan / Dashboard Warga DLH Tana Toraja',
     NULL,
     NULL,
+    'static',
     1
   ),
   (
@@ -309,6 +464,7 @@ FROM (VALUES
     'Loket Pelayanan Terpadu Kantor DLH Kabupaten Tana Toraja',
     '/formulir/permohonan-angkutan-sampah-acara.pdf',
     'Formulir Permohonan Pengangkutan Sampah (PDF, 95 KB)',
+    'static',
     2
   ),
   (
@@ -322,6 +478,7 @@ FROM (VALUES
     'Bidang Pengelolaan Sampah dan Limbah B3, Kantor DLH Tana Toraja',
     NULL,
     NULL,
+    'static',
     3
   ),
   (
@@ -329,12 +486,13 @@ FROM (VALUES
     'Penerbitan Surat Pernyataan Kesanggupan Pengelolaan Lingkungan (SPPL)',
     'Penerbitan dokumen legalitas lingkungan bagi usaha mikro, kecil, dan kegiatan yang tidak berdampak penting terhadap lingkungan.',
     '["Nomor Induk Berusaha (NIB) dari sistem OSS.","Fotokopi KTP penanggung jawab usaha.","Surat keterangan lokasi dari Lurah atau Kepala Lembang.","Formulir isian rencana pengelolaan dan pemantauan lingkungan hidup."]',
-    '["Pemohon mendaftar dan menyerahkan berkas persyaratan di loket DLH.","Verifikator memeriksa kelengkapan administrasi dan lokasi usaha.","Penerbitan bukti registrasi atau persetujuan teknis SPPL.","Pemohon menerima dokumen SPPL yang telah disahkan."]',
+    '["Pemohon mendaftar melalui Dashboard Warga atau menyerahkan berkas di loket DLH.","Verifikator memeriksa kelengkapan administrasi dan lokasi usaha.","Penerbitan surat persetujuan SPPL resmi.","Pemohon mengunduh dokumen SPPL yang telah disahkan langsung dari Dashboard Warga."]',
     'Gratis (Tidak dipungut biaya retribusi)',
     '3–5 hari kerja',
-    'Loket Pelayanan Perizinan Lingkungan Kantor DLH Tana Toraja',
+    'Online via Dashboard Warga / Loket Perizinan DLH Tana Toraja',
     '/formulir/formulir-permohonan-sppl.pdf',
     'Formulir Isian SPPL (PDF, 140 KB)',
+    'static',
     4
   ),
   (
@@ -348,16 +506,53 @@ FROM (VALUES
     'Bidang Pengendalian Pencemaran dan Kerusakan Lingkungan Kantor DLH',
     NULL,
     NULL,
+    'static',
     5
   )
-) AS v(slug, nama, deskripsi, syarat, alur, biaya, lama_proses, tempat, formulir_url, formulir_nama, sort_order)
+) AS v(slug, nama, deskripsi, syarat, alur, biaya, lama_proses, tempat, formulir_url, formulir_nama, service_mode, sort_order)
 WHERE NOT EXISTS (SELECT 1 FROM public.services LIMIT 1);
 
--- 6. Seed Pengumuman Contoh (hanya jika tabel masih kosong)
+-- Contoh alur online bawaan untuk SPPL agar admin langsung punya referensi (hanya jika belum pernah diubah)
+UPDATE public.services
+SET
+  service_mode = 'online',
+  requires_result_document = true,
+  online_steps = '[
+    {
+      "id": "step-info-1",
+      "title": "Persiapan & Ketentuan SPPL",
+      "type": "info",
+      "content": "Layanan ini diperuntukkan bagi usaha mikro/kecil di Kabupaten Tana Toraja yang tidak wajib AMDAL atau UKL-UPL. Pastikan Anda telah memiliki NIB dari OSS dan KTP penanggung jawab usaha."
+    },
+    {
+      "id": "step-form-2",
+      "title": "Formulir Data Usaha & Upload Berkas",
+      "type": "form",
+      "content": "Lengkapi data usaha Anda dan unggah dokumen pendukung dalam format PDF/JPG/PNG.",
+      "fields": [
+        {"id": "nama_usaha", "label": "Nama Usaha / Kegiatan", "type": "text", "required": true, "placeholder": "Contoh: Bengkel Motor Makale Jaya"},
+        {"id": "nib", "label": "Nomor Induk Berusaha (NIB)", "type": "text", "required": true, "placeholder": "13 digit angka NIB dari OSS"},
+        {"id": "alamat_usaha", "label": "Alamat & Deskripsi Singkat Kegiatan Usaha", "type": "textarea", "required": true, "placeholder": "Jelaskan alamat lokasi usaha, luas lahan, serta jenis limbah yang dihasilkan"},
+        {"id": "berkas_ktp", "label": "Unggah Foto/Scan KTP Penanggung Jawab", "type": "file", "required": true},
+        {"id": "berkas_nib", "label": "Unggah Dokumen NIB / Surat Keterangan Lembang", "type": "file", "required": true}
+      ]
+    },
+    {
+      "id": "step-status-3",
+      "title": "Verifikasi Petugas & Penerbitan Surat SPPL",
+      "type": "status",
+      "content": "Petugas DLH memverifikasi kelengkapan data dan berkas Anda. Jika disetujui, dokumen Surat SPPL resmi dapat langsung Anda unduh pada pengajuan ini."
+    }
+  ]'::jsonb
+WHERE slug = 'layanan-rekomendasi-lingkungan'
+  AND service_mode = 'static'
+  AND jsonb_array_length(online_steps) = 0;
+
+-- 6. Seed Pengumuman Contoh
 INSERT INTO public.announcements (judul, isi, tanggal, active)
 SELECT
-  'Layanan Pengaduan Lingkungan Kini Terintegrasi Langsung',
-  'Warga Kabupaten Tana Toraja kini dapat menyampaikan pengaduan lengkap dengan foto bukti langsung melalui halaman Pengaduan tanpa perlu akun Google, serta memantau status tindak lanjut menggunakan nomor registrasi.',
-  '28 November 2026',
+  'Layanan Pengaduan & Layanan Publik Online Kini Tersedia',
+  'Warga Kabupaten Tana Toraja kini dapat membuat akun (verifikasi OTP email) untuk melacak pengaduan, berkomunikasi langsung lewat chat dengan admin DLH, serta mengajukan penerbitan surat layanan secara online.',
+  '1 Desember 2026',
   true
 WHERE NOT EXISTS (SELECT 1 FROM public.announcements LIMIT 1);

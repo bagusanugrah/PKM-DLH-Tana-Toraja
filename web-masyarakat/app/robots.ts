@@ -1,13 +1,14 @@
 import { MetadataRoute } from 'next';
+import { getPublicSiteUrl } from '../lib/site-url';
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://dlh.tanatorajakab.go.id';
+  const baseUrl = getPublicSiteUrl();
 
   return {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/api/'],
+      disallow: ['/api/', '/dashboard/'],
     },
     sitemap: `${baseUrl}/sitemap.xml`,
   };

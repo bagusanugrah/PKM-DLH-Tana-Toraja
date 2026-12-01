@@ -8,6 +8,7 @@ export interface SiteConfig {
   email: string;
   whatsapp: string;
   whatsappFormatted: string;
+  enableWhatsapp?: boolean;
   social: {
     facebook?: string;
     instagram?: string;
@@ -30,6 +31,7 @@ export const siteConfig: SiteConfig = {
   email: 'dlh@tanatorajakab.go.id',
   whatsapp: '6281234567890',
   whatsappFormatted: '0812-3456-7890',
+  enableWhatsapp: true,
   social: {
     facebook: 'https://facebook.com/dlh.tanatoraja',
     instagram: 'https://instagram.com/dlh_tanatoraja',

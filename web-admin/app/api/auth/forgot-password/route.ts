@@ -77,10 +77,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const origin =
-    process.env.NEXT_PUBLIC_ADMIN_URL?.trim() ||
-    request.nextUrl.origin ||
-    'http://localhost:3001';
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = forwardedHost || request.headers.get('host')?.trim();
+  const protoHeader = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const detectedOrigin = host
+    ? `${protoHeader || (host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https')}://${host}`
+    : request.nextUrl.origin;
+
+  const origin = process.env.NEXT_PUBLIC_ADMIN_URL?.trim() || detectedOrigin || 'http://localhost:3001';
   const resetUrl = `${origin.replace(/\/$/, '')}/reset-password?token=${rawToken}`;
 
   const mailRes = await sendPasswordResetEmail(admin.email, resetUrl, admin.nama);

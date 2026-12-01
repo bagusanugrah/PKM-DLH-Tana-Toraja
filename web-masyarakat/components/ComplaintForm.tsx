@@ -19,6 +19,7 @@ import {
 import { siteConfig } from '../content/site';
 import { daftarJenisMasalah } from '../content/jenisMasalah';
 import { WhatsAppIcon } from './WhatsAppButton';
+import { ComplaintMapPicker } from './ComplaintMapPicker';
 
 const KECAMATAN_TANA_TORAJA = [
   'Makale',
@@ -56,8 +57,8 @@ interface SubmissionSuccess {
 }
 
 export function ComplaintForm({
-  whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || siteConfig.whatsapp,
-  enableWhatsapp = (process.env.NEXT_PUBLIC_ENABLE_WHATSAPP ?? 'true') === 'true',
+  whatsappNumber = siteConfig.whatsapp,
+  enableWhatsapp = true,
   onSubmitted,
 }: ComplaintFormProps) {
   const [reporterName, setReporterName] = useState('');
@@ -65,6 +66,8 @@ export function ComplaintForm({
   const [problemType, setProblemType] = useState(daftarJenisMasalah[0]?.label || '');
   const [kecamatan, setKecamatan] = useState('Makale');
   const [locationDetail, setLocationDetail] = useState('');
+  const [locationLat, setLocationLat] = useState<number | null>(null);
+  const [locationLng, setLocationLng] = useState<number | null>(null);
   const [description, setDescription] = useState('');
   const [consentAccepted, setConsentAccepted] = useState(false);
 
@@ -169,6 +172,10 @@ export function ComplaintForm({
       formData.append('problemType', problemType);
       formData.append('kecamatan', kecamatan);
       formData.append('locationDetail', locationDetail.trim());
+      if (locationLat !== null && locationLng !== null) {
+        formData.append('locationLat', String(locationLat));
+        formData.append('locationLng', String(locationLng));
+      }
       formData.append('description', description.trim());
       formData.append('consentAccepted', String(consentAccepted));
       if (photoFile) {
@@ -197,6 +204,8 @@ export function ComplaintForm({
       setReporterName('');
       setReporterPhone('');
       setLocationDetail('');
+      setLocationLat(null);
+      setLocationLng(null);
       setDescription('');
       setConsentAccepted(false);
       clearPhoto();
@@ -450,6 +459,23 @@ export function ComplaintForm({
               <p className="text-xs text-red-700 font-medium mt-1">{errors.locationDetail}</p>
             )}
           </div>
+
+          {/* Peta Pilih Titik Lokasi Kejadian */}
+          <ComplaintMapPicker
+            lat={locationLat}
+            lng={locationLng}
+            onChange={(lat, lng, suggestedAddress) => {
+              setLocationLat(lat);
+              setLocationLng(lng);
+              if (suggestedAddress && !locationDetail.trim()) {
+                setLocationDetail(suggestedAddress);
+              }
+            }}
+            onClear={() => {
+              setLocationLat(null);
+              setLocationLng(null);
+            }}
+          />
 
           {/* Uraian Masalah */}
           <div>

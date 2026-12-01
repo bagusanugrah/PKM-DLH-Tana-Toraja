@@ -18,11 +18,15 @@ const navItems: NavItem[] = [
   { label: 'Pengaduan', href: '/pengaduan' },
 ];
 
-export function NavMenu() {
+export function NavMenu({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+
+  const mobileAccountItem: NavItem = isLoggedIn
+    ? { label: 'Dashboard Akun Saya', href: '/dashboard' }
+    : { label: 'Masuk / Daftar Akun', href: '/masuk' };
 
   // Close menu on route change
   useEffect(() => {
@@ -74,7 +78,7 @@ export function NavMenu() {
             className="absolute right-0 top-full mt-2 w-56 rounded-lg bg-white shadow-xl ring-1 ring-black/10 py-2 z-50 divide-y divide-gray-100"
           >
             <ul className="py-1">
-              {navItems.map((item) => {
+              {[...navItems, mobileAccountItem].map((item) => {
                 const active = isActive(item.href);
                 return (
                   <li key={item.href}>

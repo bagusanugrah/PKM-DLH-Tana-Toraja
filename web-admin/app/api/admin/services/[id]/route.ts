@@ -25,6 +25,9 @@ export async function PATCH(
     'tempat',
     'formulir_url',
     'formulir_nama',
+    'service_mode',
+    'requires_result_document',
+    'online_steps',
     'sort_order',
     'active',
   ];

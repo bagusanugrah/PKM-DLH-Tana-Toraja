@@ -10,6 +10,7 @@ import {
   MapPin,
   Megaphone,
   Briefcase,
+  FileCheck2,
   Building2,
   ShieldAlert,
   UserCog,
@@ -32,6 +33,7 @@ const navItems = [
   { href: '/lokasi', label: 'Lokasi TPS & Bank Sampah', icon: MapPin },
   { href: '/pengumuman', label: 'Pengumuman', icon: Megaphone },
   { href: '/layanan', label: 'Layanan Publik', icon: Briefcase },
+  { href: '/pengajuan-layanan', label: 'Pengajuan Layanan', icon: FileCheck2 },
   { href: '/profil-dinas', label: 'Profil & Kontak Dinas', icon: Building2 },
   { href: '/akun', label: 'Akun, Email OTP & SMTP', icon: UserCog },
 ];
@@ -42,7 +44,7 @@ export function AdminShell({ admin, children }: AdminShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const publicSiteUrl = process.env.NEXT_PUBLIC_PUBLIC_SITE_URL || 'http://localhost:3000';
+  const publicSiteUrl = process.env.NEXT_PUBLIC_PUBLIC_SITE_URL?.trim() || '';
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';
@@ -114,15 +116,17 @@ export function AdminShell({ admin, children }: AdminShellProps) {
           <p className="text-xs text-gray-600 truncate">{admin.email}</p>
         </div>
 
-        <a
-          href={publicSiteUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-100 text-gray-800 text-xs font-semibold min-h-11 transition-colors"
-        >
-          <ExternalLink className="w-4 h-4 text-brand" aria-hidden="true" />
-          <span>Lihat Web Masyarakat</span>
-        </a>
+        {publicSiteUrl && (
+          <a
+            href={publicSiteUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-100 text-gray-800 text-xs font-semibold min-h-11 transition-colors"
+          >
+            <ExternalLink className="w-4 h-4 text-brand" aria-hidden="true" />
+            <span>Lihat Web Masyarakat</span>
+          </a>
+        )}
 
         <button
           type="button"

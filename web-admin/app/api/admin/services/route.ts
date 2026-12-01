@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminApi } from '../../../../lib/auth';
-import type { ServiceStepConfig } from '../../../../lib/service-types';
+import {
+  normalizeServiceFormulirFiles,
+  sanitizeFormulirFiles,
+  type ServiceFormFile,
+  type ServiceStepConfig,
+} from '../../../../lib/service-types';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +21,16 @@ export async function GET() {
   if (error) {
     return NextResponse.json({ error: 'Gagal memuat daftar layanan.' }, { status: 500 });
   }
-  return NextResponse.json({ data: data || [] });
+
+  const normalized = (data || []).map((row) => ({
+    ...row,
+    formulir_files: normalizeServiceFormulirFiles(
+      row.formulir_files,
+      row.formulir_url,
+      row.formulir_nama
+    ),
+  }));
+  return NextResponse.json({ data: normalized });
 }
 
 export async function POST(request: NextRequest) {
@@ -33,6 +47,7 @@ export async function POST(request: NextRequest) {
     tempat?: string;
     formulir_url?: string | null;
     formulir_nama?: string | null;
+    formulir_files?: ServiceFormFile[];
     service_mode?: 'static' | 'online';
     requires_result_document?: boolean;
     online_steps?: ServiceStepConfig[];
@@ -67,32 +82,70 @@ export async function POST(request: NextRequest) {
     '-' +
     Date.now().toString().slice(-4);
 
-  const { data, error } = await guard.supabase
+  const cleanFiles =
+    body.formulir_files !== undefined
+      ? sanitizeFormulirFiles(body.formulir_files)
+      : normalizeServiceFormulirFiles(undefined, body.formulir_url, body.formulir_nama);
+
+  const insertPayload = {
+    slug,
+    nama,
+    deskripsi,
+    syarat: Array.isArray(body.syarat) ? body.syarat : [],
+    alur: Array.isArray(body.alur) ? body.alur : [],
+    biaya,
+    lama_proses,
+    tempat,
+    formulir_url: cleanFiles[0]?.url || null,
+    formulir_nama: cleanFiles[0]?.label || null,
+    formulir_files: cleanFiles,
+    service_mode,
+    requires_result_document:
+      service_mode === 'online' ? Boolean(body.requires_result_document) : false,
+    online_steps:
+      service_mode === 'online' && Array.isArray(body.online_steps) ? body.online_steps : [],
+    sort_order: Number(body.sort_order ?? 10),
+    active: body.active ?? true,
+  };
+
+  let { data, error } = await guard.supabase
     .from('services')
-    .insert({
-      slug,
-      nama,
-      deskripsi,
-      syarat: Array.isArray(body.syarat) ? body.syarat : [],
-      alur: Array.isArray(body.alur) ? body.alur : [],
-      biaya,
-      lama_proses,
-      tempat,
-      formulir_url: body.formulir_url?.trim() || null,
-      formulir_nama: body.formulir_nama?.trim() || null,
-      service_mode,
-      requires_result_document:
-        service_mode === 'online' ? Boolean(body.requires_result_document) : false,
-      online_steps:
-        service_mode === 'online' && Array.isArray(body.online_steps) ? body.online_steps : [],
-      sort_order: Number(body.sort_order ?? 10),
-      active: body.active ?? true,
-    })
+    .insert(insertPayload)
     .select('*')
     .single();
+
+  if (error && error.message?.includes('formulir_files')) {
+    if (cleanFiles.length > 1) {
+      return NextResponse.json(
+        {
+          error:
+            'Kolom formulir_files belum ada di Supabase. Jalankan ulang bagian ALTER TABLE pada supabase/schema.sql untuk menyimpan lebih dari 1 berkas formulir.',
+        },
+        { status: 500 }
+      );
+    }
+    const { formulir_files: _omitted, ...legacyPayload } = insertPayload;
+    void _omitted;
+    const retry = await guard.supabase.from('services').insert(legacyPayload).select('*').single();
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error) {
     return NextResponse.json({ error: 'Gagal menambah layanan.' }, { status: 500 });
   }
-  return NextResponse.json({ success: true, data }, { status: 201 });
+  return NextResponse.json(
+    {
+      success: true,
+      data: {
+        ...data,
+        formulir_files: normalizeServiceFormulirFiles(
+          data.formulir_files,
+          data.formulir_url,
+          data.formulir_nama
+        ),
+      },
+    },
+    { status: 201 }
+  );
 }

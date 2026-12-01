@@ -11,9 +11,10 @@ import {
   ArrowRight,
   Send,
   ExternalLink,
+  Download,
 } from 'lucide-react';
 import type { ExtendedLayanan } from '../lib/services';
-import type { ServiceStepConfig } from '../lib/service-types';
+import { normalizeServiceFormulirFiles, type ServiceStepConfig } from '../lib/service-types';
 
 export interface FileAnswer {
   url: string;
@@ -219,6 +220,37 @@ export function OnlineServiceWizard({
       </div>
 
       <div className="p-5 sm:p-6 space-y-5">
+        {(() => {
+          const attachments = normalizeServiceFormulirFiles(
+            service.formulirFiles,
+            service.formulirUrl,
+            service.formulirNama
+          );
+          if (attachments.length === 0) return null;
+          return (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+              <p className="text-xs font-bold text-amber-900">
+                Berkas / Formulir Pendukung untuk Diunduh ({attachments.length} file):
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {attachments.map((file) => (
+                  <a
+                    key={file.id}
+                    href={file.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-xs font-semibold text-amber-950 transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5 text-brand flex-shrink-0" />
+                    <span>{file.label}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
         {error && (
           <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />

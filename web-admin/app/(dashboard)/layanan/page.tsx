@@ -4,7 +4,12 @@ import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Loader2, X, CheckCircle2, Globe, FileText } from 'lucide-react';
 import { DynamicListInput } from '../../../components/DynamicListInput';
 import { OnlineServiceBuilder } from '../../../components/OnlineServiceBuilder';
-import type { ServiceStepConfig } from '../../../lib/service-types';
+import { ServiceFormulirUploader } from '../../../components/ServiceFormulirUploader';
+import {
+  normalizeServiceFormulirFiles,
+  type ServiceFormFile,
+  type ServiceStepConfig,
+} from '../../../lib/service-types';
 
 interface ServiceRow {
   id: string;
@@ -17,6 +22,7 @@ interface ServiceRow {
   tempat: string;
   formulir_url: string | null;
   formulir_nama: string | null;
+  formulir_files?: ServiceFormFile[];
   service_mode: 'static' | 'online';
   requires_result_document: boolean;
   online_steps: ServiceStepConfig[];
@@ -37,8 +43,7 @@ export default function LayananAdminPage() {
   const [biaya, setBiaya] = useState('');
   const [lamaProses, setLamaProses] = useState('');
   const [tempat, setTempat] = useState('');
-  const [formulirUrl, setFormulirUrl] = useState('');
-  const [formulirNama, setFormulirNama] = useState('');
+  const [formulirFiles, setFormulirFiles] = useState<ServiceFormFile[]>([]);
 
   // Mode statis vs layanan online custom
   const [serviceMode, setServiceMode] = useState<'static' | 'online'>('static');
@@ -47,6 +52,7 @@ export default function LayananAdminPage() {
 
   const [active, setActive] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const load = async () => {
@@ -73,12 +79,12 @@ export default function LayananAdminPage() {
     setBiaya('Gratis');
     setLamaProses('3 hari kerja');
     setTempat('Loket Pelayanan DLH Tana Toraja');
-    setFormulirUrl('');
-    setFormulirNama('');
+    setFormulirFiles([]);
     setServiceMode('static');
     setRequiresResultDoc(true);
     setOnlineSteps([]);
     setActive(true);
+    setFormError(null);
     setModalOpen(true);
   };
 
@@ -91,19 +97,30 @@ export default function LayananAdminPage() {
     setBiaya(row.biaya);
     setLamaProses(row.lama_proses);
     setTempat(row.tempat);
-    setFormulirUrl(row.formulir_url || '');
-    setFormulirNama(row.formulir_nama || '');
+    setFormulirFiles(
+      normalizeServiceFormulirFiles(row.formulir_files, row.formulir_url, row.formulir_nama)
+    );
     setServiceMode(row.service_mode === 'online' ? 'online' : 'static');
     setRequiresResultDoc(Boolean(row.requires_result_document));
     setOnlineSteps(Array.isArray(row.online_steps) ? row.online_steps : []);
     setActive(row.active);
+    setFormError(null);
     setModalOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setFormError(null);
     try {
+      const cleanedFiles = formulirFiles
+        .map((f) => ({
+          ...f,
+          url: f.url.trim(),
+          label: f.label.trim() || f.fileName || 'Unduh Formulir Layanan',
+        }))
+        .filter((f) => Boolean(f.url));
+
       const payload = {
         nama,
         deskripsi,
@@ -112,8 +129,9 @@ export default function LayananAdminPage() {
         biaya,
         lama_proses: lamaProses,
         tempat,
-        formulir_url: formulirUrl.trim() || null,
-        formulir_nama: formulirNama.trim() || null,
+        formulir_files: cleanedFiles,
+        formulir_url: cleanedFiles[0]?.url || null,
+        formulir_nama: cleanedFiles[0]?.label || null,
         service_mode: serviceMode,
         requires_result_document: serviceMode === 'online' ? requiresResultDoc : false,
         online_steps: serviceMode === 'online' ? onlineSteps : [],
@@ -126,12 +144,17 @@ export default function LayananAdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      const json = await res.json();
       if (res.ok) {
         setModalOpen(false);
         setToast(editing ? 'Layanan berhasil diperbarui.' : 'Layanan baru ditambahkan.');
         setTimeout(() => setToast(null), 3000);
         await load();
+      } else {
+        setFormError(json.error || 'Gagal menyimpan layanan.');
       }
+    } catch {
+      setFormError('Gagal terhubung ke server.');
     } finally {
       setSaving(false);
     }
@@ -192,6 +215,11 @@ export default function LayananAdminPage() {
                     <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full font-semibold bg-gray-100 text-gray-700">
                       <FileText className="w-3 h-3" />
                       Info Statis
+                    </span>
+                  )}
+                  {(row.formulir_files?.length || (row.formulir_url ? 1 : 0)) > 0 && (
+                    <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-amber-100 text-amber-900">
+                      {row.formulir_files?.length || 1} Berkas Unduhan
                     </span>
                   )}
                   <span className="text-xs text-gray-500">Biaya: {row.biaya}</span>
@@ -321,17 +349,14 @@ export default function LayananAdminPage() {
                   <label className="block text-sm font-bold text-gray-800 mb-1">Tempat Pengajuan</label>
                   <input type="text" required value={tempat} onChange={(e) => setTempat(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-bold text-gray-800 mb-1">URL Formulir PDF (Opsional)</label>
-                    <input type="text" value={formulirUrl} onChange={(e) => setFormulirUrl(e.target.value)} placeholder="/formulir/contoh.pdf" className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-gray-800 mb-1">Label Tombol Unduh</label>
-                    <input type="text" value={formulirNama} onChange={(e) => setFormulirNama(e.target.value)} placeholder="Formulir Permohonan (PDF)" className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
-                  </div>
-                </div>
+                <ServiceFormulirUploader files={formulirFiles} onChange={setFormulirFiles} />
               </div>
+
+              {formError && (
+                <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
+                  {formError}
+                </div>
+              )}
 
               {/* Online Service Custom Builder (Hanya jika mode === 'online') */}
               {serviceMode === 'online' && (

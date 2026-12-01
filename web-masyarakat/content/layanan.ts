@@ -1,3 +1,5 @@
+import type { ServiceFormFile } from '../lib/service-types';
+
 export interface Layanan {
   id: string;
   nama: string;
@@ -9,6 +11,7 @@ export interface Layanan {
   tempat: string;
   formulirUrl?: string;
   formulirNama?: string;
+  formulirFiles?: ServiceFormFile[];
 }
 
 export const daftarLayanan: Layanan[] = [

@@ -174,6 +174,7 @@ CREATE TABLE IF NOT EXISTS public.services (
   tempat TEXT NOT NULL,
   formulir_url TEXT,
   formulir_nama TEXT,
+  formulir_files JSONB NOT NULL DEFAULT '[]'::jsonb,
   service_mode TEXT NOT NULL DEFAULT 'static' CHECK (service_mode IN ('static', 'online')),
   requires_result_document BOOLEAN NOT NULL DEFAULT false,
   online_steps JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -183,6 +184,8 @@ CREATE TABLE IF NOT EXISTS public.services (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+ALTER TABLE public.services
+  ADD COLUMN IF NOT EXISTS formulir_files JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE public.services
   ADD COLUMN IF NOT EXISTS service_mode TEXT NOT NULL DEFAULT 'static';
 ALTER TABLE public.services
@@ -342,9 +345,20 @@ VALUES (
   'service-attachments',
   true,
   10485760,
-  ARRAY['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+  ARRAY[
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'image/jpeg',
+    'image/png',
+    'image/webp'
+  ]
 )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+  file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
@@ -547,6 +561,19 @@ SET
 WHERE slug = 'layanan-rekomendasi-lingkungan'
   AND service_mode = 'static'
   AND jsonb_array_length(online_steps) = 0;
+
+-- Migrasi aman: salin formulir_url tunggal lama ke array formulir_files bila belum terisi
+UPDATE public.services
+SET formulir_files = jsonb_build_array(
+  jsonb_build_object(
+    'id', 'formulir-1',
+    'label', COALESCE(NULLIF(formulir_nama, ''), 'Unduh Formulir Layanan'),
+    'url', formulir_url
+  )
+)
+WHERE formulir_url IS NOT NULL
+  AND formulir_url <> ''
+  AND jsonb_array_length(formulir_files) = 0;
 
 -- 6. Seed Pengumuman Contoh
 INSERT INTO public.announcements (judul, isi, tanggal, active)

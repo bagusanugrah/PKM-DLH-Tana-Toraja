@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, Download, CheckCircle, Clock, MapPin, DollarSign, ListOrdered, ArrowRight, Globe } from 'lucide-react';
 import type { ExtendedLayanan } from '../lib/services';
+import { normalizeServiceFormulirFiles } from '../lib/service-types';
 import { FAQItem } from '../content/faq';
 
 interface ServiceAccordionProps {
@@ -126,34 +127,45 @@ export function ServiceAccordion({ items }: ServiceAccordionProps) {
                 </div>
 
                 {/* F12 & Online Service CTA */}
-                {(layanan.formulirUrl || layanan.serviceMode === 'online') && (
-                  <div className="pt-2 flex flex-wrap items-center gap-3">
-                    {layanan.serviceMode === 'online' && (
-                      <Link
-                        href={
-                          layanan.dbId
-                            ? `/dashboard?tab=layanan&service=${encodeURIComponent(layanan.dbId)}`
-                            : '/dashboard?tab=layanan'
-                        }
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm min-h-11 transition-colors shadow-sm"
-                      >
-                        <span>Ajukan Secara Online (Dashboard Warga)</span>
-                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                      </Link>
-                    )}
+                {(() => {
+                  const files = normalizeServiceFormulirFiles(
+                    layanan.formulirFiles,
+                    layanan.formulirUrl,
+                    layanan.formulirNama
+                  );
+                  if (files.length === 0 && layanan.serviceMode !== 'online') return null;
+                  return (
+                    <div className="pt-2 flex flex-wrap items-center gap-3">
+                      {layanan.serviceMode === 'online' && (
+                        <Link
+                          href={
+                            layanan.dbId
+                              ? `/dashboard?tab=layanan&service=${encodeURIComponent(layanan.dbId)}`
+                              : '/dashboard?tab=layanan'
+                          }
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm min-h-11 transition-colors shadow-sm"
+                        >
+                          <span>Ajukan Secara Online (Dashboard Warga)</span>
+                          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                        </Link>
+                      )}
 
-                    {layanan.formulirUrl && (
-                      <a
-                        href={layanan.formulirUrl}
-                        download
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-brand hover:bg-brand-light text-white font-semibold text-sm min-h-11 transition-colors shadow-sm"
-                      >
-                        <Download className="w-4 h-4" aria-hidden="true" />
-                        <span>{layanan.formulirNama || 'Unduh Formulir Layanan'}</span>
-                      </a>
-                    )}
-                  </div>
-                )}
+                      {files.map((file) => (
+                        <a
+                          key={file.id}
+                          href={file.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-brand hover:bg-brand-light text-white font-semibold text-sm min-h-11 transition-colors shadow-sm"
+                        >
+                          <Download className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+                          <span>{file.label || 'Unduh Formulir Layanan'}</span>
+                        </a>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>

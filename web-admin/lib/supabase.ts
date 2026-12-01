@@ -2,9 +2,14 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 let cachedClient: SupabaseClient | null = null;
 
+function getSupabaseCreds() {
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL)?.trim();
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY)?.trim();
+  return { url, key };
+}
+
 export function isSupabaseConfigured(): boolean {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const { url, key } = getSupabaseCreds();
   return Boolean(
     url &&
       key &&
@@ -15,24 +20,21 @@ export function isSupabaseConfigured(): boolean {
 }
 
 /**
- * Server-side Supabase client menggunakan service_role key.
+ * Server-side Supabase client menggunakan secret / service_role key.
  * JANGAN pernah diimpor di komponen 'use client'.
  */
 export function getSupabaseServer(): SupabaseClient | null {
   if (!isSupabaseConfigured()) {
     return null;
   }
+  const { url, key } = getSupabaseCreds();
   if (!cachedClient) {
-    cachedClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!.trim(),
-      process.env.SUPABASE_SERVICE_ROLE_KEY!.trim(),
-      {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-        },
-      }
-    );
+    cachedClient = createClient(url!, key!, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
   }
   return cachedClient;
 }

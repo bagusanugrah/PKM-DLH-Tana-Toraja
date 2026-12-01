@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Loader2, X, CheckCircle2 } from 'lucide-react';
+import { DynamicListInput } from '../../../components/DynamicListInput';
 
 interface ServiceRow {
   id: string;
@@ -26,8 +27,8 @@ export default function LayananAdminPage() {
 
   const [nama, setNama] = useState('');
   const [deskripsi, setDeskripsi] = useState('');
-  const [syaratText, setSyaratText] = useState('');
-  const [alurText, setAlurText] = useState('');
+  const [syaratList, setSyaratList] = useState<string[]>(['']);
+  const [alurList, setAlurList] = useState<string[]>(['']);
   const [biaya, setBiaya] = useState('');
   const [lamaProses, setLamaProses] = useState('');
   const [tempat, setTempat] = useState('');
@@ -56,8 +57,8 @@ export default function LayananAdminPage() {
     setEditing(null);
     setNama('');
     setDeskripsi('');
-    setSyaratText('');
-    setAlurText('');
+    setSyaratList(['']);
+    setAlurList(['']);
     setBiaya('Gratis');
     setLamaProses('3 hari kerja');
     setTempat('Loket Pelayanan DLH Tana Toraja');
@@ -71,8 +72,8 @@ export default function LayananAdminPage() {
     setEditing(row);
     setNama(row.nama);
     setDeskripsi(row.deskripsi);
-    setSyaratText((row.syarat || []).join('\n'));
-    setAlurText((row.alur || []).join('\n'));
+    setSyaratList(Array.isArray(row.syarat) && row.syarat.length > 0 ? row.syarat : ['']);
+    setAlurList(Array.isArray(row.alur) && row.alur.length > 0 ? row.alur : ['']);
     setBiaya(row.biaya);
     setLamaProses(row.lama_proses);
     setTempat(row.tempat);
@@ -89,8 +90,8 @@ export default function LayananAdminPage() {
       const payload = {
         nama,
         deskripsi,
-        syarat: syaratText.split('\n').map((s) => s.trim()).filter(Boolean),
-        alur: alurText.split('\n').map((s) => s.trim()).filter(Boolean),
+        syarat: syaratList.map((s) => s.trim()).filter(Boolean),
+        alur: alurList.map((s) => s.trim()).filter(Boolean),
         biaya,
         lama_proses: lamaProses,
         tempat,
@@ -210,15 +211,23 @@ export default function LayananAdminPage() {
                 <label className="block text-sm font-bold text-gray-800 mb-1">Deskripsi Singkat</label>
                 <textarea rows={2} required value={deskripsi} onChange={(e) => setDeskripsi(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-1">Syarat (1 per baris)</label>
-                  <textarea rows={4} value={syaratText} onChange={(e) => setSyaratText(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-1">Alur Pengajuan (1 per baris)</label>
-                  <textarea rows={4} value={alurText} onChange={(e) => setAlurText(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
-                </div>
+              <div className="space-y-5 pt-1">
+                <DynamicListInput
+                  label="Syarat Berkas"
+                  helperText="Isi satu syarat per kotak, lalu klik Tambah Syarat untuk menambahkan poin berikutnya."
+                  items={syaratList}
+                  onChange={setSyaratList}
+                  placeholder="Contoh: Fotokopi KTP pemohon"
+                  addLabel="Tambah Syarat"
+                />
+                <DynamicListInput
+                  label="Alur Pengajuan"
+                  helperText="Urutan langkah dari awal hingga layanan selesai."
+                  items={alurList}
+                  onChange={setAlurList}
+                  placeholder="Contoh: Pemohon menyerahkan berkas ke loket DLH"
+                  addLabel="Tambah Langkah Alur"
+                />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

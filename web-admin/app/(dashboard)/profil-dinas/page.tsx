@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Loader2, CheckCircle2, Save } from 'lucide-react';
+import { DynamicListInput } from '../../../components/DynamicListInput';
 
 export default function ProfilDinasAdminPage() {
   const [loading, setLoading] = useState(true);
@@ -18,8 +19,8 @@ export default function ProfilDinasAdminPage() {
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [tentangKami, setTentangKami] = useState('');
   const [visi, setVisi] = useState('');
-  const [misiText, setMisiText] = useState('');
-  const [tugasText, setTugasText] = useState('');
+  const [misiList, setMisiList] = useState<string[]>(['']);
+  const [tugasList, setTugasList] = useState<string[]>(['']);
 
   useEffect(() => {
     fetch('/api/admin/settings')
@@ -37,8 +38,10 @@ export default function ProfilDinasAdminPage() {
           setYoutubeUrl(d.youtube_url || '');
           setTentangKami(d.tentang_kami || '');
           setVisi(d.visi || '');
-          setMisiText(Array.isArray(d.misi) ? d.misi.join('\n') : '');
-          setTugasText(Array.isArray(d.tugas_pokok) ? d.tugas_pokok.join('\n') : '');
+          setMisiList(Array.isArray(d.misi) && d.misi.length > 0 ? d.misi : ['']);
+          setTugasList(
+            Array.isArray(d.tugas_pokok) && d.tugas_pokok.length > 0 ? d.tugas_pokok : ['']
+          );
         }
       })
       .finally(() => setLoading(false));
@@ -63,8 +66,8 @@ export default function ProfilDinasAdminPage() {
           youtube_url: youtubeUrl,
           tentang_kami: tentangKami,
           visi,
-          misi: misiText.split('\n').map((s) => s.trim()).filter(Boolean),
-          tugas_pokok: tugasText.split('\n').map((s) => s.trim()).filter(Boolean),
+          misi: misiList.map((s) => s.trim()).filter(Boolean),
+          tugas_pokok: tugasList.map((s) => s.trim()).filter(Boolean),
         }),
       });
       if (res.ok) {
@@ -150,15 +153,23 @@ export default function ProfilDinasAdminPage() {
             <label className="block text-sm font-bold text-gray-800 mb-1">Visi</label>
             <textarea rows={2} value={visi} onChange={(e) => setVisi(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-bold text-gray-800 mb-1">Misi (1 poin per baris)</label>
-              <textarea rows={5} value={misiText} onChange={(e) => setMisiText(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
-            </div>
-            <div>
-              <label className="block text-sm font-bold text-gray-800 mb-1">Tugas Pokok &amp; Fungsi (1 poin per baris)</label>
-              <textarea rows={5} value={tugasText} onChange={(e) => setTugasText(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
-            </div>
+          <div className="space-y-6 pt-2">
+            <DynamicListInput
+              label="Misi Dinas"
+              helperText="Tambahkan poin misi satu per satu."
+              items={misiList}
+              onChange={setMisiList}
+              placeholder="Tulis poin misi dinas"
+              addLabel="Tambah Poin Misi"
+            />
+            <DynamicListInput
+              label="Tugas Pokok &amp; Fungsi"
+              helperText="Tambahkan poin tugas pokok & fungsi satu per satu."
+              items={tugasList}
+              onChange={setTugasList}
+              placeholder="Tulis poin tugas pokok & fungsi"
+              addLabel="Tambah Tugas Pokok"
+            />
           </div>
         </div>
 

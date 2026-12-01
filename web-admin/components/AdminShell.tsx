@@ -15,6 +15,7 @@ import {
   Building2,
   ShieldAlert,
   UserCog,
+  DatabaseBackup,
   LogOut,
   Menu,
   X,
@@ -37,6 +38,7 @@ const navItems = [
   { href: '/pengajuan-layanan', label: 'Pengajuan Layanan', icon: FileCheck2 },
   { href: '/faq', label: 'FAQ Warga', icon: HelpCircle },
   { href: '/profil-dinas', label: 'Profil & Kontak Dinas', icon: Building2 },
+  { href: '/backup-reset', label: 'Backup & Reset', icon: DatabaseBackup },
   { href: '/akun', label: 'Akun, Email OTP & SMTP', icon: UserCog },
 ];
 

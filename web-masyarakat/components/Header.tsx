@@ -75,10 +75,10 @@ export function Header({
                 <span>{citizenName ? 'Dashboard' : 'Masuk'}</span>
               </Link>
 
-              {/* F02 Pengaduan Button: Always visible on all screens */}
+              {/* F02 Pengaduan Button: Tampil di header mobile (< lg) saat menu navigasi berada di dalam tombol Menu */}
               <Link
                 href="/pengaduan"
-                className={`inline-flex items-center justify-center px-3 sm:px-4 py-2 rounded-md font-semibold text-sm sm:text-base min-h-11 min-w-11 transition-all ${
+                className={`lg:hidden inline-flex items-center justify-center px-3 sm:px-4 py-2 rounded-md font-semibold text-sm sm:text-base min-h-11 min-w-11 transition-all ${
                   isHomePage
                     ? 'border-2 border-brand text-brand hover:bg-brand hover:text-white'
                     : 'bg-brand hover:bg-brand-light text-white shadow-sm'

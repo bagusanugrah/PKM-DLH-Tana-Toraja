@@ -221,7 +221,7 @@ export function FAQAccordion({ items }: FAQAccordionProps) {
                 id={contentId}
                 role="region"
                 aria-labelledby={headerId}
-                className="px-4 pb-5 sm:px-5 border-t border-gray-100 pt-3 text-sm sm:text-base text-gray-700 leading-relaxed"
+                className="px-4 pb-5 sm:px-5 border-t border-gray-100 pt-3 text-sm sm:text-base text-gray-700 leading-relaxed whitespace-pre-line"
               >
                 {item.jawaban}
               </div>

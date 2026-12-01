@@ -265,6 +265,19 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
 ALTER TABLE public.site_settings
   ADD COLUMN IF NOT EXISTS enable_whatsapp BOOLEAN NOT NULL DEFAULT true;
 
+-- 15. Tabel FAQ Dinamis (Bantuan & Jawaban Warga)
+CREATE TABLE IF NOT EXISTS public.faqs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  kategori TEXT NOT NULL DEFAULT 'Pengaduan',
+  pertanyaan TEXT NOT NULL,
+  jawaban TEXT NOT NULL,
+  show_on_home BOOLEAN NOT NULL DEFAULT true,
+  sort_order INTEGER NOT NULL DEFAULT 10,
+  active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- =============================================================================
 -- INDEXES
 -- =============================================================================
@@ -283,6 +296,7 @@ CREATE INDEX IF NOT EXISTS idx_submissions_service ON public.service_submissions
 CREATE INDEX IF NOT EXISTS idx_submissions_status ON public.service_submissions(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_chat_complaint ON public.chat_messages(complaint_id, created_at ASC);
 CREATE INDEX IF NOT EXISTS idx_chat_submission ON public.chat_messages(submission_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_faqs_active_order ON public.faqs(active, sort_order ASC, created_at ASC);
 
 -- =============================================================================
 -- ROW LEVEL SECURITY (RLS)
@@ -301,6 +315,7 @@ ALTER TABLE public.locations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.services ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.faqs ENABLE ROW LEVEL SECURITY;
 
 -- Kebijakan baca publik hanya untuk data non-pribadi yang aktif
 DROP POLICY IF EXISTS "Public read active schedules" ON public.schedules;
@@ -322,6 +337,10 @@ CREATE POLICY "Public read active services" ON public.services
 DROP POLICY IF EXISTS "Public read site settings" ON public.site_settings;
 CREATE POLICY "Public read site settings" ON public.site_settings
   FOR SELECT TO anon USING (true);
+
+DROP POLICY IF EXISTS "Public read active faqs" ON public.faqs;
+CREATE POLICY "Public read active faqs" ON public.faqs
+  FOR SELECT TO anon USING (active = true);
 
 -- Catatan: Semua tabel privat (admin_*, citizen_*, complaints, service_submissions, chat_messages)
 -- TIDAK memiliki policy anon sama sekali. Seluruh akses dilakukan lewat server Next.js (service_role).
@@ -583,3 +602,21 @@ SELECT
   '1 Desember 2026',
   true
 WHERE NOT EXISTS (SELECT 1 FROM public.announcements LIMIT 1);
+
+-- 7. Seed FAQ Bawaan (Dapat dikelola penuh oleh Admin di Dashboard)
+INSERT INTO public.faqs (kategori, pertanyaan, jawaban, show_on_home, sort_order, active)
+SELECT v.kategori, v.pertanyaan, v.jawaban, v.show_on_home, v.sort_order, true
+FROM (VALUES
+  ('Pengaduan', 'Apakah saya harus membuat akun untuk melapor masalah lingkungan?', 'Tidak perlu. Anda cukup membuka halaman Pengaduan di website ini dan mengisi formulir yang tersedia secara langsung. Warga tidak perlu login ataupun mendaftar akun.', true, 1),
+  ('Pengaduan', 'Bagaimana cara mengirim foto bukti tumpukan sampah atau pencemaran?', 'Anda dapat langsung mengunggah foto bukti dari galeri atau kamera HP melalui kolom upload foto di formulir pengaduan (maksimal 5 MB). Sebagai alternatif, Anda juga dapat mengirimkannya lewat WhatsApp resmi DLH Tana Toraja.', true, 2),
+  ('Pengaduan', 'Apakah data pribadi saya aman saat mengirim laporan pengaduan?', 'Sangat aman. Data nama, nomor HP, dan lokasi Anda tersimpan di sistem internal DLH Tana Toraja dan hanya dapat diakses oleh petugas resmi dinas untuk menindaklanjuti laporan sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.', true, 3),
+  ('Pengaduan', 'Setelah saya mengirimkan laporan, apa langkah selanjutnya yang dilakukan dinas?', 'Laporan Anda langsung tercatat di dashboard petugas DLH dan sistem mengirimkan notifikasi email ke admin dinas. Tim lapangan memeriksa lokasi laporan dan menindaklanjutinya. Jika membutuhkan patokan tambahan, petugas akan menghubungi nomor HP Anda.', true, 4),
+  ('Pengaduan', 'Apakah saya bisa melihat status penanganan laporan saya di website?', 'Ya! Setelah mengirim pengaduan, Anda akan menerima Nomor Registrasi (misalnya DLH-20261128-1234). Masukkan nomor tersebut di bagian Lacak Status Pengaduan pada halaman Pengaduan untuk memantau perkembangan tanpa menampilkan data pribadi Anda.', true, 5),
+  ('Pengaduan', 'Apakah ada pungutan biaya untuk melapor tumpukan sampah?', 'Tidak ada. Pelayanan pengaduan masalah lingkungan hidup tidak dipungut biaya apa pun (100% Gratis).', false, 6),
+  ('Sampah', 'Bagaimana cara mengetahui jadwal pengangkutan sampah di wilayah saya?', 'Buka halaman Informasi pada website ini, lalu ketik nama kecamatan atau kelurahan/lembang Anda pada kolom pencarian jadwal untuk melihat hari, jam, dan titik kumpul sampah.', false, 7),
+  ('Sampah', 'Di mana saya bisa menyetor sampah anorganik yang sudah dipilah?', 'Anda dapat melihat titik Bank Sampah dan TPS3R terdekat pada peta interaktif dan daftar lokasi di halaman Informasi. Di sana terdapat tombol Petunjuk Arah menuju lokasi.', false, 8),
+  ('Sampah', 'Apa itu sampah B3 dan bagaimana cara membuangnya?', 'Sampah B3 adalah limbah bahan berbahaya dan beracun seperti baterai bekas, lampu neon pecah, wadah pestisida, dan obat kedaluwarsa. Jangan campur ke sampah biasa; simpan terpisah di wadah tertutup dan hubungi DLH untuk arahan penyerahan aman.', false, 9),
+  ('Layanan', 'Di mana loket pengajuan dokumen lingkungan dan rekomendasi DLH?', 'Pengajuan berkas dilayani di Loket Pelayanan Terpadu Kantor DLH Kabupaten Tana Toraja, Jl. Pongtiku No. 120, Pantan, Makale pada jam kerja Senin–Jumat pukul 08.00–16.00 WITA.', false, 10),
+  ('Layanan', 'Bagaimana jika persyaratan permohonan layanan saya belum lengkap?', 'Anda disarankan mengonsultasikan persyaratan terlebih dahulu melalui telepon dinas di (0423) 22212 atau datang langsung ke ruang konsultasi bidang terkait sebelum mengajukan berkas resmi.', false, 11)
+) AS v(kategori, pertanyaan, jawaban, show_on_home, sort_order)
+WHERE NOT EXISTS (SELECT 1 FROM public.faqs LIMIT 1);

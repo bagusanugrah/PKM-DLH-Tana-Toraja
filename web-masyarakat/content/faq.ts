@@ -1,8 +1,10 @@
 export interface FAQItem {
   id: string;
-  kategori: 'Sampah' | 'Pengaduan' | 'Layanan';
+  kategori: string;
   pertanyaan: string;
   jawaban: string;
+  showOnHome?: boolean;
+  sortOrder?: number;
 }
 
 export const daftarFAQ: FAQItem[] = [

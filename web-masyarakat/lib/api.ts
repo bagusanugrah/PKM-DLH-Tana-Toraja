@@ -3,7 +3,9 @@ import { fetchLocations, LocationsResponse, LokasiItem, JenisLokasi } from './lo
 import { fetchAnnouncements, AnnouncementsResponse, PengumumanItem } from './announcements';
 import { fetchServices } from './services';
 import { fetchSiteBundle, DynamicSiteBundle } from './site-settings';
+import { fetchFaqs, FetchFaqsOptions } from './faqs';
 import type { Layanan } from '../content/layanan';
+import type { FAQItem } from '../content/faq';
 
 export type {
   SchedulesResponse,
@@ -15,6 +17,8 @@ export type {
   PengumumanItem,
   Layanan,
   DynamicSiteBundle,
+  FAQItem,
+  FetchFaqsOptions,
 };
 
 export async function getSchedules(kecamatan?: string): Promise<SchedulesResponse> {
@@ -35,4 +39,8 @@ export async function getServices(): Promise<Layanan[]> {
 
 export async function getSiteBundle(): Promise<DynamicSiteBundle> {
   return fetchSiteBundle();
+}
+
+export async function getFaqs(options?: FetchFaqsOptions): Promise<FAQItem[]> {
+  return fetchFaqs(options);
 }

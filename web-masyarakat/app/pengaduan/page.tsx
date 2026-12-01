@@ -2,8 +2,7 @@ import { Metadata } from 'next';
 import { ComplaintForm } from '../../components/ComplaintForm';
 import { ComplaintTracker } from '../../components/ComplaintTracker';
 import { FAQAccordion } from '../../components/Accordion';
-import { daftarFAQ } from '../../content/faq';
-import { getSiteBundle } from '../../lib/api';
+import { getSiteBundle, getFaqs } from '../../lib/api';
 
 export const revalidate = 30;
 
@@ -14,8 +13,10 @@ export const metadata: Metadata = {
 };
 
 export default async function PengaduanPage() {
-  const { site } = await getSiteBundle();
-  const pengaduanFaqs = daftarFAQ.filter((f) => f.kategori === 'Pengaduan');
+  const [{ site }, pengaduanFaqs] = await Promise.all([
+    getSiteBundle(),
+    getFaqs({ kategori: 'Pengaduan' }),
+  ]);
 
   return (
     <div className="py-10 bg-gray-50">
@@ -43,18 +44,20 @@ export default async function PengaduanPage() {
         <ComplaintTracker />
 
         {/* K02: FAQ for Complaints */}
-        <div className="space-y-4 pt-6 border-t border-gray-200">
-          <div className="mb-4">
-            <h2 className="text-xl font-bold text-gray-900">
-              Pertanyaan Seputar Layanan Pengaduan
-            </h2>
-            <p className="text-sm text-gray-600 mt-1">
-              Informasi tambahan seputar privasi, alur kerja, dan penanganan laporan Anda.
-            </p>
-          </div>
+        {pengaduanFaqs.length > 0 && (
+          <div className="space-y-4 pt-6 border-t border-gray-200">
+            <div className="mb-4">
+              <h2 className="text-xl font-bold text-gray-900">
+                Pertanyaan Seputar Layanan Pengaduan
+              </h2>
+              <p className="text-sm text-gray-600 mt-1">
+                Informasi tambahan seputar privasi, alur kerja, dan penanganan laporan Anda.
+              </p>
+            </div>
 
-          <FAQAccordion items={pengaduanFaqs} />
-        </div>
+            <FAQAccordion items={pengaduanFaqs} />
+          </div>
+        )}
       </div>
     </div>
   );

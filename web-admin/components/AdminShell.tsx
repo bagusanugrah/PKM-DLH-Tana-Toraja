@@ -11,6 +11,7 @@ import {
   Megaphone,
   Briefcase,
   FileCheck2,
+  HelpCircle,
   Building2,
   ShieldAlert,
   UserCog,
@@ -34,6 +35,7 @@ const navItems = [
   { href: '/pengumuman', label: 'Pengumuman', icon: Megaphone },
   { href: '/layanan', label: 'Layanan Publik', icon: Briefcase },
   { href: '/pengajuan-layanan', label: 'Pengajuan Layanan', icon: FileCheck2 },
+  { href: '/faq', label: 'FAQ Warga', icon: HelpCircle },
   { href: '/profil-dinas', label: 'Profil & Kontak Dinas', icon: Building2 },
   { href: '/akun', label: 'Akun, Email OTP & SMTP', icon: UserCog },
 ];

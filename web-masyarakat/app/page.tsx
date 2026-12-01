@@ -7,16 +7,16 @@ import { WasteChecker } from '../components/WasteChecker';
 import { Tips3R } from '../components/Tips3R';
 import { Steps } from '../components/Steps';
 import { FAQAccordion } from '../components/Accordion';
-import { getSchedules, getLocations, getAnnouncements } from '../lib/api';
-import { daftarFAQ } from '../content/faq';
+import { getSchedules, getLocations, getAnnouncements, getFaqs } from '../lib/api';
 
 export const revalidate = 30; // ISR 30 seconds
 
 export default async function HomePage() {
-  const [schedulesRes, locationsRes, announcementsRes] = await Promise.all([
+  const [schedulesRes, locationsRes, announcementsRes, homeFaqs] = await Promise.all([
     getSchedules(),
     getLocations(),
     getAnnouncements(),
+    getFaqs({ homeOnly: true }),
   ]);
 
   const schedules = schedulesRes.data || [];
@@ -28,9 +28,6 @@ export default async function HomePage() {
 
   const kecamatanSet = new Set(schedules.map((s) => s.kecamatan));
   const kecamatanCount = kecamatanSet.size;
-
-  // Top 5 FAQs for Homepage (K02)
-  const homeFaqs = daftarFAQ.slice(0, 5);
 
   return (
     <div>
@@ -65,24 +62,26 @@ export default async function HomePage() {
       {/* F08: 3 Steps to Report */}
       <Steps />
 
-      {/* K02: FAQ Top 5 Section */}
-      <section className="py-12 bg-white border-t border-gray-200" aria-labelledby="faq-home-heading">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
-          <div className="text-center mb-8">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold mb-2">
-              <span>Bantuan &amp; Jawaban</span>
-            </span>
-            <h2 id="faq-home-heading" className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
-              Pertanyaan yang Sering Diajukan Warga (FAQ)
-            </h2>
-            <p className="text-base text-gray-600 mt-2">
-              Jawaban ringkas seputar jadwal, lokasi, pemilahan sampah, dan pengaduan.
-            </p>
-          </div>
+      {/* K02: FAQ Dinamis Beranda */}
+      {homeFaqs.length > 0 && (
+        <section className="py-12 bg-white border-t border-gray-200" aria-labelledby="faq-home-heading">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
+            <div className="text-center mb-8">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold mb-2">
+                <span>Bantuan &amp; Jawaban</span>
+              </span>
+              <h2 id="faq-home-heading" className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
+                Pertanyaan yang Sering Diajukan Warga (FAQ)
+              </h2>
+              <p className="text-base text-gray-600 mt-2">
+                Jawaban ringkas seputar jadwal, lokasi, pemilahan sampah, dan pengaduan.
+              </p>
+            </div>
 
-          <FAQAccordion items={homeFaqs} />
-        </div>
-      </section>
+            <FAQAccordion items={homeFaqs} />
+          </div>
+        </section>
+      )}
     </div>
   );
 }

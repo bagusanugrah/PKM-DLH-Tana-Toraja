@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminApi } from '../../../../lib/auth';
+import { handleBulkDeleteByStatus } from '../../../../lib/bulk-delete';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,5 +51,18 @@ export async function GET(request: NextRequest) {
     total: count || 0,
     page,
     limit,
+  });
+}
+
+export async function DELETE(request: NextRequest) {
+  const guard = await requireAdminApi();
+  if ('errorResponse' in guard) return guard.errorResponse;
+
+  return handleBulkDeleteByStatus({
+    supabase: guard.supabase,
+    request,
+    table: 'service_submissions',
+    allowedStatuses: ['Ditolak'],
+    entityLabel: 'pengajuan layanan',
   });
 }

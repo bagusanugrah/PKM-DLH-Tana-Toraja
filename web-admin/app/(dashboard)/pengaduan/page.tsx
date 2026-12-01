@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { Pagination } from '../../../components/Pagination';
 import { AdminChatPanel } from '../../../components/AdminChatPanel';
+import { DeleteConfirmModal, type DeleteTargetItem } from '../../../components/DeleteConfirmModal';
+import { BulkDeleteBar } from '../../../components/BulkDeleteBar';
 
 interface ComplaintRow {
   id: string;
@@ -56,6 +58,9 @@ export default function PengaduanAdminPage() {
   const [editOfficer, setEditOfficer] = useState('');
   const [editNote, setEditNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [deleteTargets, setDeleteTargets] = useState<DeleteTargetItem[]>([]);
+  const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
   const showToast = (type: 'success' | 'error', msg: string) => {
@@ -78,6 +83,7 @@ export default function PengaduanAdminPage() {
       if (res.ok) {
         setItems(json.data || []);
         setTotal(json.total || 0);
+        setSelectedIds([]);
       }
     } finally {
       setLoading(false);
@@ -126,20 +132,83 @@ export default function PengaduanAdminPage() {
   const canDelete = (status: ComplaintRow['status']) =>
     status === 'Selesai' || status === 'Ditolak';
 
-  const handleDelete = async (item: ComplaintRow) => {
+  const deletableItems = items.filter((it) => canDelete(it.status));
+  const allDeletableSelected =
+    deletableItems.length > 0 && deletableItems.every((it) => selectedIds.includes(it.id));
+
+  const toggleSelect = (item: ComplaintRow) => {
+    if (!canDelete(item.status)) return;
+    setSelectedIds((prev) =>
+      prev.includes(item.id) ? prev.filter((id) => id !== item.id) : [...prev, item.id]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (allDeletableSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(deletableItems.map((it) => it.id));
+    }
+  };
+
+  const handleDelete = (item: ComplaintRow) => {
     if (!canDelete(item.status)) {
       showToast('error', 'Hanya pengaduan berstatus Selesai atau Ditolak yang boleh dihapus.');
       return;
     }
-    if (!confirm(`Hapus permanen laporan ${item.registration_number}?`)) return;
-    const res = await fetch(`/api/admin/complaints/${item.id}`, { method: 'DELETE' });
-    const json = await res.json();
-    if (res.ok) {
-      if (selected?.id === item.id) setSelected(null);
-      showToast('success', `Laporan ${item.registration_number} berhasil dihapus.`);
-      await loadData();
-    } else {
-      showToast('error', json.error || 'Gagal menghapus laporan.');
+    setDeleteTargets([
+      {
+        id: item.id,
+        label: item.registration_number,
+        sublabel: `${item.status} — ${item.reporter_name}`,
+      },
+    ]);
+  };
+
+  const handleRequestBulkDelete = () => {
+    const targets = items
+      .filter((it) => selectedIds.includes(it.id) && canDelete(it.status))
+      .map((it) => ({
+        id: it.id,
+        label: it.registration_number,
+        sublabel: `${it.status} — ${it.reporter_name}`,
+      }));
+    if (targets.length === 0) return;
+    setDeleteTargets(targets);
+  };
+
+  const confirmDelete = async () => {
+    if (deleteTargets.length === 0) return;
+    setDeleting(true);
+    try {
+      const ids = deleteTargets.map((t) => t.id);
+      const isSingle = ids.length === 1;
+      const res = await fetch(isSingle ? `/api/admin/complaints/${ids[0]}` : '/api/admin/complaints', {
+        method: 'DELETE',
+        ...(isSingle
+          ? {}
+          : {
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ids }),
+            }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        if (selected && ids.includes(selected.id)) setSelected(null);
+        setDeleteTargets([]);
+        setSelectedIds([]);
+        showToast(
+          'success',
+          isSingle
+            ? `Laporan ${deleteTargets[0].label} berhasil dihapus.`
+            : `${json.deletedCount || ids.length} laporan pengaduan berhasil dihapus.`
+        );
+        await loadData();
+      } else {
+        showToast('error', json.error || 'Gagal menghapus laporan.');
+      }
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -345,17 +414,51 @@ export default function PengaduanAdminPage() {
         </div>
       ) : (
         <>
+          <BulkDeleteBar
+            deletableCount={deletableItems.length}
+            selectedCount={selectedIds.length}
+            allSelected={allDeletableSelected}
+            onToggleSelectAll={toggleSelectAll}
+            onClearSelection={() => setSelectedIds([])}
+            onRequestDeleteSelected={handleRequestBulkDelete}
+            entityLabel="laporan"
+            allowedStatusHint="Centang laporan berstatus Selesai / Ditolak untuk hapus kolektif."
+          />
+
           {/* Mobile Card List (< md) */}
           <div className="md:hidden space-y-3">
-            {items.map((item) => (
-              <div key={item.id} className="p-4 bg-white rounded-xl border border-gray-200 shadow-sm space-y-3">
+            {items.map((item) => {
+              const allowed = canDelete(item.status);
+              const isChecked = selectedIds.includes(item.id);
+              return (
+              <div
+                key={item.id}
+                className={`p-4 bg-white rounded-xl border shadow-sm space-y-3 ${
+                  isChecked ? 'border-red-400 ring-1 ring-red-200' : 'border-gray-200'
+                }`}
+              >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <span className="font-mono text-xs font-bold text-brand block">
-                      {item.registration_number}
-                    </span>
-                    {sourceBadge(item.source)}
-                    <span className="text-xs text-gray-500 block">{formatDate(item.created_at)}</span>
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      disabled={!allowed}
+                      onChange={() => toggleSelect(item)}
+                      title={
+                        allowed
+                          ? 'Pilih untuk hapus kolektif'
+                          : 'Hanya status Selesai/Ditolak yang dapat dihapus'
+                      }
+                      aria-label={`Pilih laporan ${item.registration_number}`}
+                      className="w-4 h-4 mt-0.5 rounded text-red-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                    />
+                    <div className="space-y-1">
+                      <span className="font-mono text-xs font-bold text-brand block">
+                        {item.registration_number}
+                      </span>
+                      {sourceBadge(item.source)}
+                      <span className="text-xs text-gray-500 block">{formatDate(item.created_at)}</span>
+                    </div>
                   </div>
                   <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeCls(item.status)}`}>
                     {item.status}
@@ -393,7 +496,8 @@ export default function PengaduanAdminPage() {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Desktop Table (>= md) */}
@@ -401,6 +505,17 @@ export default function PengaduanAdminPage() {
             <table className="w-full text-left text-sm divide-y divide-gray-200">
               <thead className="bg-gray-50 text-xs font-bold uppercase text-gray-700">
                 <tr>
+                  <th className="pl-4 pr-2 py-3.5 w-10">
+                    <input
+                      type="checkbox"
+                      checked={allDeletableSelected}
+                      disabled={deletableItems.length === 0}
+                      onChange={toggleSelectAll}
+                      title="Pilih semua laporan yang bisa dihapus di halaman ini"
+                      aria-label="Pilih semua laporan yang bisa dihapus"
+                      className="w-4 h-4 rounded text-red-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                    />
+                  </th>
                   <th className="px-4 py-3.5">No. Reg &amp; Sumber</th>
                   <th className="px-4 py-3.5">Pelapor</th>
                   <th className="px-4 py-3.5">Masalah &amp; Lokasi</th>
@@ -410,8 +525,26 @@ export default function PengaduanAdminPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {items.map((item) => (
-                  <tr key={item.id} className="hover:bg-gray-50">
+                {items.map((item) => {
+                  const allowed = canDelete(item.status);
+                  const isChecked = selectedIds.includes(item.id);
+                  return (
+                  <tr key={item.id} className={isChecked ? 'bg-red-50/50' : 'hover:bg-gray-50'}>
+                    <td className="pl-4 pr-2 py-3.5">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        disabled={!allowed}
+                        onChange={() => toggleSelect(item)}
+                        title={
+                          allowed
+                            ? 'Pilih untuk hapus kolektif'
+                            : 'Hanya status Selesai/Ditolak yang dapat dihapus'
+                        }
+                        aria-label={`Pilih laporan ${item.registration_number}`}
+                        className="w-4 h-4 rounded text-red-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                      />
+                    </td>
                     <td className="px-4 py-3.5 whitespace-nowrap space-y-1">
                       <span className="font-mono font-bold text-brand block">
                         {item.registration_number}
@@ -469,7 +602,8 @@ export default function PengaduanAdminPage() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -683,6 +817,24 @@ export default function PengaduanAdminPage() {
           </div>
         </div>
       )}
+
+      <DeleteConfirmModal
+        open={deleteTargets.length > 0}
+        title={
+          deleteTargets.length > 1
+            ? `Konfirmasi Hapus Kolektif (${deleteTargets.length} Laporan)`
+            : 'Konfirmasi Hapus Laporan Pengaduan'
+        }
+        description={
+          deleteTargets.length > 1
+            ? `Anda akan menghapus permanen ${deleteTargets.length} laporan pengaduan terpilih di bawah ini:`
+            : 'Anda akan menghapus permanen laporan pengaduan berikut:'
+        }
+        items={deleteTargets}
+        deleting={deleting}
+        onCancel={() => setDeleteTargets([])}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

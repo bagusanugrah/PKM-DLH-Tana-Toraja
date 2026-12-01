@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { Pagination } from '../../../components/Pagination';
 import { AdminChatPanel } from '../../../components/AdminChatPanel';
+import { DeleteConfirmModal, type DeleteTargetItem } from '../../../components/DeleteConfirmModal';
+import { BulkDeleteBar } from '../../../components/BulkDeleteBar';
 import type { ServiceStepConfig } from '../../../lib/service-types';
 
 interface SubmissionRow {
@@ -64,6 +66,9 @@ export default function PengajuanLayananAdminPage() {
 
   const [saving, setSaving] = useState(false);
   const [uploadingResult, setUploadingResult] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [deleteTargets, setDeleteTargets] = useState<DeleteTargetItem[]>([]);
+  const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
   const showToast = (type: 'success' | 'error', msg: string) => {
@@ -85,6 +90,7 @@ export default function PengajuanLayananAdminPage() {
       if (res.ok) {
         setItems(json.data || []);
         setTotal(json.total || 0);
+        setSelectedIds([]);
       }
     } finally {
       setLoading(false);
@@ -155,20 +161,88 @@ export default function PengajuanLayananAdminPage() {
     }
   };
 
-  const handleDelete = async (row: SubmissionRow) => {
-    if (row.status !== 'Ditolak') {
+  const canDelete = (status: SubmissionRow['status']) => status === 'Ditolak';
+
+  const deletableItems = items.filter((it) => canDelete(it.status));
+  const allDeletableSelected =
+    deletableItems.length > 0 && deletableItems.every((it) => selectedIds.includes(it.id));
+
+  const toggleSelect = (row: SubmissionRow) => {
+    if (!canDelete(row.status)) return;
+    setSelectedIds((prev) =>
+      prev.includes(row.id) ? prev.filter((id) => id !== row.id) : [...prev, row.id]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (allDeletableSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(deletableItems.map((it) => it.id));
+    }
+  };
+
+  const handleDelete = (row: SubmissionRow) => {
+    if (!canDelete(row.status)) {
       showToast('error', 'Hanya pengajuan layanan berstatus Ditolak yang boleh dihapus.');
       return;
     }
-    if (!confirm(`Hapus permanen pengajuan layanan ${row.registration_number}?`)) return;
-    const res = await fetch(`/api/admin/submissions/${row.id}`, { method: 'DELETE' });
-    const json = await res.json();
-    if (res.ok) {
-      if (selected?.id === row.id) setSelected(null);
-      showToast('success', `Pengajuan ${row.registration_number} berhasil dihapus.`);
-      await loadData();
-    } else {
-      showToast('error', json.error || 'Gagal menghapus pengajuan.');
+    setDeleteTargets([
+      {
+        id: row.id,
+        label: row.registration_number,
+        sublabel: `${row.status} — ${row.citizen?.nama || row.service?.nama || ''}`,
+      },
+    ]);
+  };
+
+  const handleRequestBulkDelete = () => {
+    const targets = items
+      .filter((it) => selectedIds.includes(it.id) && canDelete(it.status))
+      .map((it) => ({
+        id: it.id,
+        label: it.registration_number,
+        sublabel: `${it.status} — ${it.citizen?.nama || it.service?.nama || ''}`,
+      }));
+    if (targets.length === 0) return;
+    setDeleteTargets(targets);
+  };
+
+  const confirmDelete = async () => {
+    if (deleteTargets.length === 0) return;
+    setDeleting(true);
+    try {
+      const ids = deleteTargets.map((t) => t.id);
+      const isSingle = ids.length === 1;
+      const res = await fetch(
+        isSingle ? `/api/admin/submissions/${ids[0]}` : '/api/admin/submissions',
+        {
+          method: 'DELETE',
+          ...(isSingle
+            ? {}
+            : {
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ids }),
+              }),
+        }
+      );
+      const json = await res.json();
+      if (res.ok) {
+        if (selected && ids.includes(selected.id)) setSelected(null);
+        setDeleteTargets([]);
+        setSelectedIds([]);
+        showToast(
+          'success',
+          isSingle
+            ? `Pengajuan ${deleteTargets[0].label} berhasil dihapus.`
+            : `${json.deletedCount || ids.length} pengajuan layanan berhasil dihapus.`
+        );
+        await loadData();
+      } else {
+        showToast('error', json.error || 'Gagal menghapus pengajuan.');
+      }
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -280,16 +354,50 @@ export default function PengajuanLayananAdminPage() {
         </div>
       ) : (
         <>
+          <BulkDeleteBar
+            deletableCount={deletableItems.length}
+            selectedCount={selectedIds.length}
+            allSelected={allDeletableSelected}
+            onToggleSelectAll={toggleSelectAll}
+            onClearSelection={() => setSelectedIds([])}
+            onRequestDeleteSelected={handleRequestBulkDelete}
+            entityLabel="pengajuan"
+            allowedStatusHint="Centang pengajuan berstatus Ditolak untuk hapus kolektif."
+          />
+
           {/* Mobile Cards */}
           <div className="md:hidden space-y-3">
-            {items.map((row) => (
-              <div key={row.id} className="p-4 bg-white rounded-xl border border-gray-200 shadow-sm space-y-3">
+            {items.map((row) => {
+              const allowed = canDelete(row.status);
+              const isChecked = selectedIds.includes(row.id);
+              return (
+              <div
+                key={row.id}
+                className={`p-4 bg-white rounded-xl border shadow-sm space-y-3 ${
+                  isChecked ? 'border-red-400 ring-1 ring-red-200' : 'border-gray-200'
+                }`}
+              >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="font-mono text-xs font-bold text-brand block">
-                      {row.registration_number}
-                    </span>
-                    <span className="text-xs text-gray-500">{formatDate(row.created_at)}</span>
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      disabled={!allowed}
+                      onChange={() => toggleSelect(row)}
+                      title={
+                        allowed
+                          ? 'Pilih untuk hapus kolektif'
+                          : 'Hanya status Ditolak yang boleh dihapus'
+                      }
+                      aria-label={`Pilih pengajuan ${row.registration_number}`}
+                      className="w-4 h-4 mt-0.5 rounded text-red-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                    />
+                    <div>
+                      <span className="font-mono text-xs font-bold text-brand block">
+                        {row.registration_number}
+                      </span>
+                      <span className="text-xs text-gray-500">{formatDate(row.created_at)}</span>
+                    </div>
                   </div>
                   <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeCls(row.status)}`}>
                     {row.status}
@@ -322,7 +430,8 @@ export default function PengajuanLayananAdminPage() {
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Desktop Table */}
@@ -330,6 +439,17 @@ export default function PengajuanLayananAdminPage() {
             <table className="w-full text-left text-sm divide-y divide-gray-200">
               <thead className="bg-gray-50 text-xs font-bold uppercase text-gray-700">
                 <tr>
+                  <th className="pl-4 pr-2 py-3.5 w-10">
+                    <input
+                      type="checkbox"
+                      checked={allDeletableSelected}
+                      disabled={deletableItems.length === 0}
+                      onChange={toggleSelectAll}
+                      title="Pilih semua pengajuan yang bisa dihapus di halaman ini"
+                      aria-label="Pilih semua pengajuan yang bisa dihapus"
+                      className="w-4 h-4 rounded text-red-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                    />
+                  </th>
                   <th className="px-4 py-3.5">No. Reg &amp; Waktu</th>
                   <th className="px-4 py-3.5">Layanan</th>
                   <th className="px-4 py-3.5">Pemohon</th>
@@ -339,8 +459,26 @@ export default function PengajuanLayananAdminPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {items.map((row) => (
-                  <tr key={row.id} className="hover:bg-gray-50">
+                {items.map((row) => {
+                  const allowed = canDelete(row.status);
+                  const isChecked = selectedIds.includes(row.id);
+                  return (
+                  <tr key={row.id} className={isChecked ? 'bg-red-50/50' : 'hover:bg-gray-50'}>
+                    <td className="pl-4 pr-2 py-3.5">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        disabled={!allowed}
+                        onChange={() => toggleSelect(row)}
+                        title={
+                          allowed
+                            ? 'Pilih untuk hapus kolektif'
+                            : 'Hanya pengajuan berstatus Ditolak yang boleh dihapus'
+                        }
+                        aria-label={`Pilih pengajuan ${row.registration_number}`}
+                        className="w-4 h-4 rounded text-red-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                      />
+                    </td>
                     <td className="px-4 py-3.5 whitespace-nowrap">
                       <span className="font-mono font-bold text-brand block">{row.registration_number}</span>
                       <span className="text-xs text-gray-500">{formatDate(row.created_at)}</span>
@@ -399,7 +537,8 @@ export default function PengajuanLayananAdminPage() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -652,6 +791,24 @@ export default function PengajuanLayananAdminPage() {
           </div>
         </div>
       )}
+
+      <DeleteConfirmModal
+        open={deleteTargets.length > 0}
+        title={
+          deleteTargets.length > 1
+            ? `Konfirmasi Hapus Kolektif (${deleteTargets.length} Pengajuan)`
+            : 'Konfirmasi Hapus Pengajuan Layanan'
+        }
+        description={
+          deleteTargets.length > 1
+            ? `Anda akan menghapus permanen ${deleteTargets.length} pengajuan layanan ditolak terpilih di bawah ini:`
+            : 'Anda akan menghapus permanen pengajuan layanan berikut:'
+        }
+        items={deleteTargets}
+        deleting={deleting}
+        onCancel={() => setDeleteTargets([])}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

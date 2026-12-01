@@ -117,6 +117,6 @@ export async function POST(request: NextRequest) {
     otpId: otpRow.id,
     targetEmail: newEmail,
     expiresInMinutes: 10,
-    message: `Kode OTP 6 digit telah dikirim ke ${newEmail}. Masukkan kode untuk menyelesaikan pergantian email.`,
+    message: `Kode OTP 6 digit telah dikirim ke ${newEmail}. Periksa Kotak Masuk atau folder Spam, lalu masukkan kode untuk menyelesaikan pergantian email.`,
   });
 }

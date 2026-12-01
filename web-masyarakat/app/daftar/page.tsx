@@ -284,6 +284,9 @@ export default function DaftarWargaPage() {
                 <p className="text-sm text-gray-800">
                   Masukkan 6 digit kode OTP yang dikirim ke <strong>{email}</strong> (berlaku 10 menit, maks 5 percobaan). Jika gagal atau dibatalkan, akun tidak akan terbuat.
                 </p>
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  Jika email kode OTP belum terlihat di Kotak Masuk (Inbox), silakan periksa folder <strong>Spam</strong> atau <strong>Junk</strong> pada email Anda.
+                </p>
               </div>
 
               <div>

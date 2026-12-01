@@ -333,6 +333,9 @@ export default function AkunAdminPage() {
               <p className="text-sm text-gray-800 mt-1">
                 Masukkan 6 digit kode OTP yang telah dikirim ke <strong>{otpTargetEmail}</strong> (berlaku 10 menit, maksimal 5x percobaan).
               </p>
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2">
+                Jika email kode OTP tidak masuk ke Kotak Masuk (Inbox), silakan periksa folder <strong>Spam</strong> atau <strong>Junk</strong>.
+              </p>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3">

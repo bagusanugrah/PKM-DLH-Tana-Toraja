@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({
       success: true,
-      message: 'Jika email tersebut terdaftar, tautan reset password telah dikirim ke kotak masuk Anda.',
+      message: 'Jika email tersebut terdaftar, tautan reset password telah dikirim. Periksa kotak masuk atau folder Spam Anda.',
     });
   }
 

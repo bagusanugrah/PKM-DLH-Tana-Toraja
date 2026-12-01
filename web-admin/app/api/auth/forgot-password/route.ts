@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       message:
-        'Jika email tersebut terdaftar sebagai admin aktif, tautan reset password telah dikirim ke kotak masuk Anda.',
+        'Jika email tersebut terdaftar sebagai admin aktif, tautan reset password telah dikirim. Periksa kotak masuk atau folder Spam Anda.',
     });
   }
 

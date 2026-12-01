@@ -125,6 +125,6 @@ export async function POST(request: NextRequest) {
     success: true,
     otpId: otpRow.id,
     email,
-    message: `Kode OTP 6 digit telah dikirim ke ${email}. Verifikasi kode untuk membuat akun Anda.`,
+    message: `Kode OTP 6 digit telah dikirim ke ${email}. Cek Kotak Masuk (atau folder Spam jika tidak ditemukan), lalu verifikasi kode untuk membuat akun Anda.`,
   });
 }

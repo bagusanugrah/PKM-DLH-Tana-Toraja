@@ -67,13 +67,16 @@ PKM-DLH-Tana-Toraja/
 - **Manajemen Jadwal, Lokasi & Pengumuman (`/jadwal`, `/lokasi`, `/pengumuman`):** CRUD jadwal angkut, titik TPS/TPS3R/Bank Sampah dengan peta klik koordinat, serta pengumuman dinas.
 - **Profil & Kontak Dinas (`/profil-dinas`):** Edit visi, misi, tugas pokok, pejabat struktural, kontak resmi, nomor WhatsApp, serta toggle aktif/nonaktif tombol WhatsApp mengambang.
 
-### C. Backup `.zip` Bertanda Tangan, Restore Ketat & Reset Sistem (`/backup-reset`)
+### C. Backup `.zip` Bertanda Tangan, Restore Ketat, Reset & Audit Storage (`/backup-reset`)
 - **Backup `.zip` Penuh:** Mengekspor seluruh 10 tabel operasional (`site_settings`, `schedules`, `locations`, `services`, `announcements`, `faqs`, `citizen_users`, `complaints`, `service_submissions`, `chat_messages`) dan seluruh file di 3 bucket Storage ke dalam satu arsip `.zip` berisi `data.json`, `manifest.json` (checksum SHA-256 tiap komponen & `projectRef`), dan `SIGNATURE.sig` (`HMAC-SHA256`).
 - **Restore Ketat 2 Tahap:** Memeriksa magic bytes ZIP, struktur entri, kecocokan `projectRef` Supabase, tanda tangan digital `SIGNATURE.sig`, checksum SHA-256 semua data & lampiran, serta validasi skema baris sebelum menampilkan pratinjau terverifikasi. File non-ZIP, ZIP sembarangan, backup proyek lain, atau file yang dimodifikasi/direkayasa manual langsung ditolak. Eksekusi wajib ketik `RESTORE BACKUP`.
 - **Reset ke Data Default:**
   - Wajib melalui modal konfirmasi, centang pernyataan, dan ketik `RESET DATA DEFAULT`.
   - **Backup Otomatis Pra-Reset:** Sistem wajib membuat dan mengunduh file backup `.zip` terlebih dahulu serta memvalidasi `X-Backup-Token` bertanda tangan di server sebelum menghapus data baru apa pun.
   - Memulihkan data seed bawaan dan merotasi seluruh UUID akun sehingga **semua akun (warga & admin) yang sedang login otomatis ter-logout**.
+- **Pembersihan Storage Terpusat & Audit File Yatim:**
+  - Setiap aksi hapus (satuan maupun kolektif), penggantian berkas (formulir layanan, surat hasil, revisi pengajuan), pembatalan unggahan sebelum submit, hingga kegagalan insert database secara otomatis membersihkan objek di `complaint-photos`, `service-attachments`, dan `service-results` yang sudah tidak terhubung di database (`storage-cleanup.ts`).
+  - Tersedia fitur **Scan File Yatim** dan **Bersihkan File Yatim** (`/api/admin/backup/prune-storage`) di halaman Backup & Reset untuk mengaudit dan menghapus berkas lama yang tidak tercatat di mana pun di PostgreSQL.
 
 ---
 

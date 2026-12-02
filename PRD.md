@@ -1353,10 +1353,11 @@ Catat waktu dan keberhasilan tiap tugas penerimaan sebagai bukti untuk "Kemudaha
 | 2.0 | Migrasi ke arsitektur 2 aplikasi (`web-masyarakat` & `web-admin`) dengan Supabase PostgreSQL + Storage + Gmail SMTP, menghilangkan Google Form/Sheets/My Maps, serta menambahkan akun warga OTP, pengajuan layanan online custom, dan chat admin–warga |
 | 3.0 | Pembaruan besar-besaran implementasi produksi: deteksi origin dinamis (tanpa URL statis di `.env`), pembatasan geofence peta pengaduan wilayah Tana Toraja, toggle WhatsApp di profil dinas, upload multi-berkas formulir layanan opsional, FAQ dinamis di Dashboard Admin, hapus kolektif berkonfirmasi (`pengaduan` & `pengajuan-layanan`), menu manajemen Akun Warga Terdaftar dengan penghapusan cascade + auto-logout warga, sistem Backup `.zip` bertanda tangan (`HMAC-SHA256` + `SHA-256`) & Restore ketat, serta Reset data default dengan backup otomatis pra-reset dan logout massal semua akun (warga & admin) |
 | 3.1 | Penghapusan cache router/fetch usang (`staleTimes: 0`, `force-dynamic`, `no-store`) di kedua aplikasi, tombol **Segarkan Data / Muat Ulang** in-place tanpa polling 10 detik, fitur **Ganti Email Warga Wajib OTP Email Baru** (`citizen_email_otps`) + field **Konfirmasi Password Baru**, tombol **Buka Titik di Google Maps** di sisi warga (Dashboard & Lacak Status), penayangan **Email Pelapor** pada modul Pengaduan Admin (tabel, modal detail, dan CSV), serta penyertaan **User Manual Pegawai DLH (PDF)** |
+| 3.2 | Pembersihan storage terpusat & anti-file yatim (`storage-cleanup.ts`) pada seluruh bucket (`complaint-photos`, `service-attachments`, `service-results`) saat hapus satuan/kolektif, penggantian berkas, pembatalan form, maupun rollback gagal simpan, serta alat **Audit & Bersihkan File Yatim Storage** di `/backup-reset` |
 
 ---
 
-## 26. [ARSITEKTUR & IMPLEMENTASI FINAL v3.1] Sistem Terpadu Dual-App + Supabase + Gmail SMTP
+## 26. [ARSITEKTUR & IMPLEMENTASI FINAL v3.2] Sistem Terpadu Dual-App + Supabase + Gmail SMTP
 
 Bagian ini merupakan spesifikasi teknis dan fungsional **aktual** yang telah diimplementasikan pada repositori saat ini.
 
@@ -1403,7 +1404,7 @@ Total terdapat **16 tabel** dengan Row Level Security (RLS) aktif pada seluruh t
    - `service-attachments` (PDF, Word `.doc/.docx`, Excel `.xls/.xlsx`, JPG/PNG/WEBP, maks. 10 MB) — menyimpan berkas syarat warga (`citizen-<id>/`) dan berkas unduhan layanan admin (`templates/`)
    - `service-results` (PDF, JPG/PNG/WEBP, maks. 10 MB) — dokumen surat hasil resmi terbitan admin
 
-### 26.3 Daftar Fitur Tambahan Terimplementasi (Kode E01–E17)
+### 26.3 Daftar Fitur Tambahan Terimplementasi (Kode E01–E18)
 
 | Kode | Modul | Spesifikasi Implementasi |
 |---|---|---|
@@ -1424,6 +1425,7 @@ Total terdapat **16 tabel** dengan Row Level Security (RLS) aktif pada seluruh t
 | **E15** | Anti-Cache Segar & Tombol Segarkan Data In-Place | Seluruh halaman dinamis, rute API, client Supabase (`cache: 'no-store'`), dan Next.js Router Client Cache (`experimental.staleTimes: { dynamic: 0, static: 0 }`) dikonfigurasi bebas cache usang. Penyegaran daftar pengaduan/pengajuan/akun menggunakan tombol in-place (`RefreshButton.tsx` di admin, **Muat Ulang** di dashboard warga) untuk menghindari overhead traffic polling berkala. |
 | **E16** | Email Pelapor di Modul Pengaduan Admin (`/pengaduan`) | `/api/admin/complaints` dan `/api/admin/complaints/[id]` melakukan join `citizen:citizen_users(id, nama, email, phone)` untuk menampilkan **Email Pelapor** (tautan `mailto:`) di tabel desktop, kartu mobile, modal detail, serta kolom `Email Pelapor` pada Export CSV. |
 | **E17** | Dokumentasi User Manual Pegawai PDF | Tersedia [User-Manual-Pegawai-DLH-Tana-Toraja.pdf](./docs/User-Manual-Pegawai-DLH-Tana-Toraja.pdf) yang disusun untuk pegawai dinas sebagai panduan langkah demi langkah seluruh modul dashboard admin dan alur sisi warga. |
+| **E18** | Pembersihan Bucket Terpusat & Audit File Yatim Storage (`storage-cleanup.ts`) | Menghapus objek Storage (`complaint-photos`, `service-attachments`, `service-results`) yang sudah tidak tercatat di DB pada hapus satuan/kolektif pengaduan, hapus/revisi pengajuan, ganti surat hasil, edit/hapus layanan & formulir (`services`), pembatalan unggahan sebelum submit, serta rollback gagal insert. Dilengkapi sapuan berkas yatim lama dan fitur **Audit & Bersihkan File Yatim Storage** (`/api/admin/backup/prune-storage`) di halaman `/backup-reset`. |
 
 ### 26.4 Variabel Environment Produksi (2 Project Vercel)
 

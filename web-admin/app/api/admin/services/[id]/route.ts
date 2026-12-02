@@ -4,6 +4,11 @@ import {
   normalizeServiceFormulirFiles,
   sanitizeFormulirFiles,
 } from '../../../../../lib/service-types';
+import {
+  collectBucketPathsFromValue,
+  pruneOrphanedStorageFiles,
+  removeCandidatePathsIfUnreferenced,
+} from '../../../../../lib/storage-cleanup';
 
 export async function PATCH(
   request: NextRequest,
@@ -17,6 +22,26 @@ export async function PATCH(
     body = await request.json();
   } catch {
     return NextResponse.json({ error: 'Format request tidak valid.' }, { status: 400 });
+  }
+
+  const { data: beforeService } = await guard.supabase
+    .from('services')
+    .select('formulir_url, formulir_files')
+    .eq('id', params.id)
+    .maybeSingle();
+
+  const oldAttachmentPaths = new Set<string>();
+  if (beforeService) {
+    collectBucketPathsFromValue(
+      beforeService.formulir_url,
+      'service-attachments',
+      oldAttachmentPaths
+    );
+    collectBucketPathsFromValue(
+      beforeService.formulir_files,
+      'service-attachments',
+      oldAttachmentPaths
+    );
   }
 
   const allowed = [
@@ -85,6 +110,13 @@ export async function PATCH(
   if (error || !data) {
     return NextResponse.json({ error: 'Gagal memperbarui layanan.' }, { status: 500 });
   }
+
+  if (oldAttachmentPaths.size > 0) {
+    await removeCandidatePathsIfUnreferenced(guard.supabase, {
+      'service-attachments': oldAttachmentPaths,
+    });
+  }
+
   return NextResponse.json({
     success: true,
     data: {
@@ -105,9 +137,52 @@ export async function DELETE(
   const guard = await requireAdminApi();
   if ('errorResponse' in guard) return guard.errorResponse;
 
+  const [{ data: existingService }, { data: cascadedSubs }] = await Promise.all([
+    guard.supabase
+      .from('services')
+      .select('id, formulir_url, formulir_files')
+      .eq('id', params.id)
+      .maybeSingle(),
+    guard.supabase
+      .from('service_submissions')
+      .select('step_data, result_document_url')
+      .eq('service_id', params.id),
+  ]);
+
+  if (!existingService) {
+    return NextResponse.json({ error: 'Layanan tidak ditemukan.' }, { status: 404 });
+  }
+
+  const attachmentPaths = new Set<string>();
+  const resultPaths = new Set<string>();
+  collectBucketPathsFromValue(
+    existingService.formulir_url,
+    'service-attachments',
+    attachmentPaths
+  );
+  collectBucketPathsFromValue(
+    existingService.formulir_files,
+    'service-attachments',
+    attachmentPaths
+  );
+  for (const sub of cascadedSubs || []) {
+    collectBucketPathsFromValue(sub.step_data, 'service-attachments', attachmentPaths);
+    collectBucketPathsFromValue(sub.result_document_url, 'service-results', resultPaths);
+  }
+
   const { error } = await guard.supabase.from('services').delete().eq('id', params.id);
   if (error) {
     return NextResponse.json({ error: 'Gagal menghapus layanan.' }, { status: 500 });
   }
+
+  await removeCandidatePathsIfUnreferenced(guard.supabase, {
+    'service-attachments': attachmentPaths,
+    'service-results': resultPaths,
+  });
+  await pruneOrphanedStorageFiles(guard.supabase, {
+    buckets: ['service-attachments', 'service-results'],
+    minAgeMs: 2 * 60 * 1000,
+  });
+
   return NextResponse.json({ success: true });
 }

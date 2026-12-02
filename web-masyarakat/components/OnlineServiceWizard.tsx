@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   CheckCircle2,
   FileText,
@@ -47,6 +47,26 @@ export function OnlineServiceWizard({
   const [uploadingFieldKey, setUploadingFieldKey] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const unsavedUploadUrlsRef = useRef<Set<string>>(new Set());
+
+  const deleteUnsavedUploads = (urls: string[]) => {
+    const clean = urls.filter(Boolean);
+    if (clean.length === 0) return;
+    void fetch('/api/citizen/upload', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ urls: clean }),
+    }).catch(() => null);
+  };
+
+  const handleCancelWizard = () => {
+    const remaining = Array.from(unsavedUploadUrlsRef.current);
+    unsavedUploadUrlsRef.current.clear();
+    if (remaining.length > 0) {
+      deleteUnsavedUploads(remaining);
+    }
+    onCancel();
+  };
 
   const currentStep = steps[activeIndex];
 
@@ -65,6 +85,7 @@ export function OnlineServiceWizard({
     setUploadingFieldKey(key);
     setError(null);
     try {
+      const previousVal = stepData[stepId]?.[fieldId] as FileAnswer | undefined;
       const fd = new FormData();
       fd.append('file', file);
       const res = await fetch('/api/citizen/upload', { method: 'POST', body: fd });
@@ -76,6 +97,11 @@ export function OnlineServiceWizard({
       if (!res.ok) {
         setError(json.error || 'Gagal mengunggah berkas.');
         return;
+      }
+      unsavedUploadUrlsRef.current.add(json.url);
+      if (previousVal?.url && unsavedUploadUrlsRef.current.has(previousVal.url)) {
+        unsavedUploadUrlsRef.current.delete(previousVal.url);
+        deleteUnsavedUploads([previousVal.url]);
       }
       updateFieldValue(stepId, fieldId, {
         url: json.url,
@@ -159,6 +185,7 @@ export function OnlineServiceWizard({
         setError(json.error || 'Gagal mengirim pengajuan layanan.');
         return;
       }
+      unsavedUploadUrlsRef.current.clear();
       onSuccess(json.data?.registration_number || '');
     } catch {
       setError('Gagal terhubung ke server.');
@@ -173,7 +200,7 @@ export function OnlineServiceWizard({
         <p className="text-sm text-gray-700">
           Alur formulir online untuk layanan ini belum dikonfigurasi oleh admin.
         </p>
-        <button type="button" onClick={onCancel} className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold min-h-11">
+        <button type="button" onClick={handleCancelWizard} className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold min-h-11">
           Kembali
         </button>
       </div>
@@ -191,7 +218,7 @@ export function OnlineServiceWizard({
         </div>
         <button
           type="button"
-          onClick={onCancel}
+          onClick={handleCancelWizard}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-800 min-h-11 w-fit"
         >
           <ArrowLeft className="w-4 h-4" />

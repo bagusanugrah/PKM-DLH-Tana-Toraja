@@ -10,6 +10,13 @@ import {
   DEFAULT_SERVICES_SEED,
   DEFAULT_SITE_SETTINGS_SEED,
 } from './default-seed';
+import {
+  STORAGE_BUCKETS,
+  listStorageObjectsRecursive,
+  removeStoragePathsInChunks,
+} from './storage-cleanup';
+
+export { STORAGE_BUCKETS };
 
 export const BACKUP_FORMAT_ID = 'DLH_TANA_TORAJA_BACKUP_V1';
 export const BACKUP_APP_ID = 'dlh-tanatoraja-pkm';
@@ -46,12 +53,6 @@ const DELETE_TABLES_ORDER = [
   'locations',
   'schedules',
   'site_settings',
-] as const;
-
-export const STORAGE_BUCKETS = [
-  'complaint-photos',
-  'service-attachments',
-  'service-results',
 ] as const;
 
 export interface BackupManifest {
@@ -201,39 +202,16 @@ async function fetchAllTableRows(
 
 async function listAllStoragePaths(
   supabase: SupabaseClient,
-  bucket: string,
-  prefix = ''
+  bucket: string
 ): Promise<string[]> {
-  const { data, error } = await supabase.storage.from(bucket).list(prefix, {
-    limit: 1000,
-    offset: 0,
-  });
-
-  if (error || !data) return [];
-
-  const paths: string[] = [];
-  for (const item of data) {
-    if (!item.name || item.name === '.emptyFolderPlaceholder') continue;
-    const fullPath = prefix ? `${prefix}/${item.name}` : item.name;
-    if (item.id === null) {
-      const nested = await listAllStoragePaths(supabase, bucket, fullPath);
-      paths.push(...nested);
-    } else {
-      paths.push(fullPath);
-    }
-  }
-  return paths;
+  const objects = await listStorageObjectsRecursive(supabase, bucket);
+  return objects.map((obj) => obj.path);
 }
 
 export async function clearAllStorageBuckets(supabase: SupabaseClient): Promise<void> {
   for (const bucket of STORAGE_BUCKETS) {
     const paths = await listAllStoragePaths(supabase, bucket);
-    for (let i = 0; i < paths.length; i += 100) {
-      const chunk = paths.slice(i, i + 100);
-      if (chunk.length > 0) {
-        await supabase.storage.from(bucket).remove(chunk);
-      }
-    }
+    await removeStoragePathsInChunks(supabase, bucket, paths);
   }
 }
 

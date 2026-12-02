@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  collectBucketPathsFromValue,
+  pruneOrphanedStorageFiles,
+  removeCandidatePathsIfUnreferenced,
+} from './storage-cleanup';
 
 interface BulkDeleteOptions {
   supabase: SupabaseClient;
@@ -46,9 +51,14 @@ export async function handleBulkDeleteByStatus({
     );
   }
 
+  const selectColumns =
+    table === 'complaints'
+      ? 'id, status, registration_number, photo_url'
+      : 'id, status, registration_number, step_data, result_document_url';
+
   const { data: rows, error: findErr } = await supabase
     .from(table)
-    .select('id, status, registration_number')
+    .select(selectColumns)
     .in('id', uniqueIds);
 
   if (findErr) {
@@ -58,25 +68,42 @@ export async function handleBulkDeleteByStatus({
     );
   }
 
-  if (!rows || rows.length === 0) {
+  const typedRows = (rows || []) as unknown as Array<Record<string, unknown>>;
+
+  if (typedRows.length === 0) {
     return NextResponse.json(
       { error: `Data ${entityLabel} tidak ditemukan.` },
       { status: 404 }
     );
   }
 
-  const forbidden = rows.filter((r) => !allowedStatuses.includes(String(r.status)));
+  const forbidden = typedRows.filter((r) => !allowedStatuses.includes(String(r.status)));
   if (forbidden.length > 0) {
     const allowedText = allowedStatuses.map((s) => `"${s}"`).join(' atau ');
     return NextResponse.json(
       {
-        error: `Terdapat ${forbidden.length} ${entityLabel} yang tidak boleh dihapus (contoh: ${forbidden[0].registration_number}). Hanya status ${allowedText} yang diizinkan dihapus.`,
+        error: `Terdapat ${forbidden.length} ${entityLabel} yang tidak boleh dihapus (contoh: ${String(
+          forbidden[0].registration_number || ''
+        )}). Hanya status ${allowedText} yang diizinkan dihapus.`,
       },
       { status: 400 }
     );
   }
 
-  const targetIds = rows.map((r) => r.id as string);
+  const complaintPhotos = new Set<string>();
+  const serviceAttachments = new Set<string>();
+  const serviceResults = new Set<string>();
+
+  for (const row of typedRows) {
+    if (table === 'complaints') {
+      collectBucketPathsFromValue(row.photo_url, 'complaint-photos', complaintPhotos);
+    } else {
+      collectBucketPathsFromValue(row.step_data, 'service-attachments', serviceAttachments);
+      collectBucketPathsFromValue(row.result_document_url, 'service-results', serviceResults);
+    }
+  }
+
+  const targetIds = typedRows.map((r) => r.id as string);
   const { error: delErr } = await supabase.from(table).delete().in('id', targetIds);
 
   if (delErr) {
@@ -85,6 +112,21 @@ export async function handleBulkDeleteByStatus({
       { status: 500 }
     );
   }
+
+  // Hapus file storage milik data yang baru saja dihapus + sapu bersih file yatim lama
+  await removeCandidatePathsIfUnreferenced(supabase, {
+    'complaint-photos': complaintPhotos,
+    'service-attachments': serviceAttachments,
+    'service-results': serviceResults,
+  });
+
+  await pruneOrphanedStorageFiles(supabase, {
+    buckets:
+      table === 'complaints'
+        ? ['complaint-photos']
+        : ['service-attachments', 'service-results'],
+    minAgeMs: 2 * 60 * 1000,
+  });
 
   return NextResponse.json({
     success: true,

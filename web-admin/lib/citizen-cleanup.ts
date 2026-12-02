@@ -1,53 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-
-function extractStoragePath(url: unknown, bucket: string): string | null {
-  if (typeof url !== 'string' || !url.trim()) return null;
-  const marker = `/storage/v1/object/public/${bucket}/`;
-  const idx = url.indexOf(marker);
-  if (idx === -1) return null;
-  const rawPath = url.slice(idx + marker.length).split('?')[0];
-  try {
-    return decodeURIComponent(rawPath);
-  } catch {
-    return rawPath;
-  }
-}
-
-function collectBucketUrlsFromStepData(
-  obj: unknown,
-  bucket: string,
-  out: Set<string>
-): void {
-  if (!obj || typeof obj !== 'object') return;
-  if (Array.isArray(obj)) {
-    for (const item of obj) collectBucketUrlsFromStepData(item, bucket, out);
-    return;
-  }
-  const rec = obj as Record<string, unknown>;
-  if (typeof rec.url === 'string') {
-    const p = extractStoragePath(rec.url, bucket);
-    if (p) out.add(p);
-  }
-  for (const val of Object.values(rec)) {
-    if (val && typeof val === 'object') {
-      collectBucketUrlsFromStepData(val, bucket, out);
-    }
-  }
-}
-
-async function removeStoragePathsInChunks(
-  supabase: SupabaseClient,
-  bucket: string,
-  paths: string[]
-): Promise<void> {
-  const unique = Array.from(new Set(paths.filter(Boolean)));
-  for (let i = 0; i < unique.length; i += 100) {
-    const chunk = unique.slice(i, i + 100);
-    if (chunk.length > 0) {
-      await supabase.storage.from(bucket).remove(chunk);
-    }
-  }
-}
+import {
+  collectBucketPathsFromValue,
+  extractStoragePath,
+  listStorageObjectsRecursive,
+  removeStoragePathsInChunks,
+} from './storage-cleanup';
 
 export async function deleteCitizenAccountsCascade(
   supabase: SupabaseClient,
@@ -102,20 +59,19 @@ export async function deleteCitizenAccountsCascade(
 
   const attachmentPaths = new Set<string>();
   for (const cid of targetIds) {
-    const folderPrefix = `citizen-${cid}`;
-    const { data: folderFiles } = await supabase.storage
-      .from('service-attachments')
-      .list(folderPrefix, { limit: 1000 });
-    for (const f of folderFiles || []) {
-      if (f.name && f.id !== null) {
-        attachmentPaths.add(`${folderPrefix}/${f.name}`);
-      }
+    const folderObjects = await listStorageObjectsRecursive(
+      supabase,
+      'service-attachments',
+      `citizen-${cid}`
+    );
+    for (const obj of folderObjects) {
+      attachmentPaths.add(obj.path);
     }
   }
 
   const resultDocPaths: string[] = [];
   for (const s of submissionRows) {
-    collectBucketUrlsFromStepData(s.step_data, 'service-attachments', attachmentPaths);
+    collectBucketPathsFromValue(s.step_data, 'service-attachments', attachmentPaths);
     const r = extractStoragePath(s.result_document_url, 'service-results');
     if (r) resultDocPaths.push(r);
   }

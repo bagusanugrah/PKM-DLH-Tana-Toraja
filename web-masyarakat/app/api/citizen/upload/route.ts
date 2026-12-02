@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 import { requireCitizenApi } from '../../../../lib/citizen-auth';
+import {
+  extractStoragePath,
+  removeUnreferencedAttachments,
+} from '../../../../lib/storage-cleanup';
 
 const ALLOWED_TYPES = new Map<string, string>([
   ['application/pdf', 'pdf'],
@@ -64,4 +68,36 @@ export async function POST(request: NextRequest) {
     name: file.name,
     size: file.size,
   });
+}
+
+export async function DELETE(request: NextRequest) {
+  const guard = await requireCitizenApi();
+  if ('errorResponse' in guard) return guard.errorResponse;
+
+  let body: { url?: string; urls?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Format request tidak valid.' }, { status: 400 });
+  }
+
+  const rawUrls: string[] = [];
+  if (typeof body.url === 'string') rawUrls.push(body.url);
+  if (Array.isArray(body.urls)) {
+    for (const u of body.urls) {
+      if (typeof u === 'string') rawUrls.push(u);
+    }
+  }
+
+  const ownPrefix = `citizen-${guard.citizen.id}/`;
+  const candidatePaths = rawUrls
+    .map((u) => extractStoragePath(u, 'service-attachments'))
+    .filter((p): p is string => Boolean(p && p.startsWith(ownPrefix)));
+
+  if (candidatePaths.length === 0) {
+    return NextResponse.json({ success: true, removedCount: 0 });
+  }
+
+  const removedCount = await removeUnreferencedAttachments(guard.supabase, candidatePaths);
+  return NextResponse.json({ success: true, removedCount });
 }

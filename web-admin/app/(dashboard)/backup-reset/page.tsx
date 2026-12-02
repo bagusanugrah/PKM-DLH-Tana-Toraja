@@ -12,6 +12,8 @@ import {
   X,
   FileArchive,
   Lock,
+  Trash2,
+  HardDrive,
 } from 'lucide-react';
 
 interface BackupSummary {
@@ -67,6 +69,23 @@ export default function BackupResetPage() {
   const [resetStepMsg, setResetStepMsg] = useState<string | null>(null);
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
+
+  // Orphan Storage audit & prune state
+  const [scanningOrphans, setScanningOrphans] = useState(false);
+  const [pruningOrphans, setPruningOrphans] = useState(false);
+  const [orphanReport, setOrphanReport] = useState<{
+    totalOrphansFound: number;
+    totalDeleted: number;
+    scannedBuckets: Record<
+      string,
+      {
+        totalObjects: number;
+        referencedObjects: number;
+        orphanPaths: string[];
+        deletedPaths: string[];
+      }
+    >;
+  } | null>(null);
 
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
@@ -245,6 +264,44 @@ export default function BackupResetPage() {
       setResetStepMsg(null);
     } finally {
       setResetting(false);
+    }
+  };
+
+  const handleAuditStorage = async (dryRun: boolean) => {
+    if (dryRun) setScanningOrphans(true);
+    else setPruningOrphans(true);
+    try {
+      const res = await fetch('/api/admin/backup/prune-storage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dryRun }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast('error', json.error || 'Gagal memeriksa bucket storage.');
+        return;
+      }
+      setOrphanReport(json);
+      if (dryRun) {
+        showToast(
+          'success',
+          json.totalOrphansFound === 0
+            ? 'Semua file di bucket storage bersih dan terhubung ke database.'
+            : `Ditemukan ${json.totalOrphansFound} file yatim di bucket yang sudah tidak tercatat di database.`
+        );
+      } else {
+        showToast(
+          'success',
+          json.totalDeleted === 0
+            ? 'Tidak ada file yatim yang perlu dihapus.'
+            : `${json.totalDeleted} file yatim berhasil dihapus permanen dari bucket storage.`
+        );
+      }
+    } catch {
+      showToast('error', 'Gagal terhubung ke server saat memeriksa bucket storage.');
+    } finally {
+      setScanningOrphans(false);
+      setPruningOrphans(false);
     }
   };
 
@@ -445,6 +502,62 @@ export default function BackupResetPage() {
             <span>Reset ke Default</span>
           </button>
         </div>
+      </section>
+
+      {/* BAGIAN 4: AUDIT & BERSIHKAN FILE YATIM STORAGE */}
+      <section className="p-6 bg-white rounded-2xl border border-gray-200 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-2 text-gray-900 font-extrabold text-base">
+              <HardDrive className="w-5 h-5 text-brand" />
+              <h2>4. Audit &amp; Bersihkan File Yatim Storage</h2>
+            </div>
+            <p className="text-sm text-gray-600 leading-relaxed max-w-2xl">
+              Memeriksa seluruh bucket Supabase Storage (<code className="text-xs bg-gray-100 px-1 rounded">complaint-photos</code>, <code className="text-xs bg-gray-100 px-1 rounded">service-attachments</code>, <code className="text-xs bg-gray-100 px-1 rounded">service-results</code>) dan menghapus file yang sudah tidak tercatat/terhubung di mana pun di database.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleAuditStorage(true)}
+              disabled={scanningOrphans || pruningOrphans}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-60 text-gray-800 text-sm font-bold min-h-11"
+            >
+              {scanningOrphans ? <Loader2 className="w-4 h-4 animate-spin" /> : <HardDrive className="w-4 h-4" />}
+              <span>{scanningOrphans ? 'Memindai...' : 'Scan File Yatim'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleAuditStorage(false)}
+              disabled={scanningOrphans || pruningOrphans}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-700 hover:bg-amber-800 disabled:opacity-60 text-white text-sm font-bold min-h-11"
+            >
+              {pruningOrphans ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+              <span>{pruningOrphans ? 'Membersihkan...' : 'Bersihkan File Yatim'}</span>
+            </button>
+          </div>
+        </div>
+
+        {orphanReport && (
+          <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {Object.entries(orphanReport.scannedBuckets).map(([bucketName, info]) => (
+                <div key={bucketName} className="p-3 rounded-lg bg-white border border-gray-200 space-y-1">
+                  <span className="font-mono font-bold text-gray-900 block">{bucketName}</span>
+                  <div className="text-gray-600">
+                    Total objek: <strong>{info.totalObjects}</strong> &bull; Terhubung DB: <strong>{info.referencedObjects}</strong>
+                  </div>
+                  <div className={info.orphanPaths.length > 0 ? 'text-amber-800 font-bold' : 'text-emerald-700 font-semibold'}>
+                    {orphanReport.totalDeleted > 0
+                      ? `Dihapus: ${info.deletedPaths.length} file`
+                      : `File yatim: ${info.orphanPaths.length} file`}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* MODAL KONFIRMASI RESET */}

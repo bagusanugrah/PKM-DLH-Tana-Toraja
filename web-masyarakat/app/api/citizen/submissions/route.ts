@@ -3,6 +3,10 @@ import crypto from 'node:crypto';
 import { requireCitizenApi } from '../../../../lib/citizen-auth';
 import { sendServiceSubmissionNotification } from '../../../../lib/mailer';
 import type { ServiceStepConfig } from '../../../../lib/service-types';
+import {
+  collectBucketPathsFromValue,
+  removeUnreferencedAttachments,
+} from '../../../../lib/storage-cleanup';
 
 export const dynamic = 'force-dynamic';
 
@@ -201,7 +205,7 @@ export async function PATCH(request: NextRequest) {
 
   const { data: existing } = await guard.supabase
     .from('service_submissions')
-    .select('id, citizen_id, status, service:services(online_steps)')
+    .select('id, citizen_id, status, step_data, service:services(online_steps)')
     .eq('id', submissionId)
     .maybeSingle();
 
@@ -216,6 +220,9 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
+  const oldAttachmentPaths = new Set<string>();
+  collectBucketPathsFromValue(existing.step_data, 'service-attachments', oldAttachmentPaths);
+
   const { data: updated, error } = await guard.supabase
     .from('service_submissions')
     .update({
@@ -229,6 +236,10 @@ export async function PATCH(request: NextRequest) {
 
   if (error) {
     return NextResponse.json({ error: 'Gagal memperbarui pengajuan.' }, { status: 500 });
+  }
+
+  if (oldAttachmentPaths.size > 0) {
+    await removeUnreferencedAttachments(guard.supabase, oldAttachmentPaths);
   }
 
   return NextResponse.json({ success: true, data: updated });

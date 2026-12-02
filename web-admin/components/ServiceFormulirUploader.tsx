@@ -18,6 +18,8 @@ import type { ServiceFormFile } from '../lib/service-types';
 interface ServiceFormulirUploaderProps {
   files: ServiceFormFile[];
   onChange: (next: ServiceFormFile[]) => void;
+  onTrackUploadedUrl?: (url: string) => void;
+  onDiscardUploadedUrl?: (url: string) => void;
 }
 
 function formatFileSize(bytes?: number): string {
@@ -37,7 +39,12 @@ function buildDefaultLabel(fileName: string, size?: number): string {
   return meta ? `${baseName} (${meta})` : baseName;
 }
 
-export function ServiceFormulirUploader({ files, onChange }: ServiceFormulirUploaderProps) {
+export function ServiceFormulirUploader({
+  files,
+  onChange,
+  onTrackUploadedUrl,
+  onDiscardUploadedUrl,
+}: ServiceFormulirUploaderProps) {
   const multiInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [replacingId, setReplacingId] = useState<string | null>(null);
@@ -71,7 +78,10 @@ export function ServiceFormulirUploader({ files, onChange }: ServiceFormulirUplo
       const uploaded: ServiceFormFile[] = [];
       for (const file of Array.from(fileList)) {
         const item = await uploadSingleFile(file);
-        if (item) uploaded.push(item);
+        if (item) {
+          onTrackUploadedUrl?.(item.url);
+          uploaded.push(item);
+        }
       }
       if (uploaded.length > 0) {
         onChange([...files, ...uploaded]);
@@ -88,8 +98,13 @@ export function ServiceFormulirUploader({ files, onChange }: ServiceFormulirUplo
     setUploadError(null);
     setReplacingId(id);
     try {
+      const previous = files.find((f) => f.id === id);
       const item = await uploadSingleFile(file);
       if (item) {
+        onTrackUploadedUrl?.(item.url);
+        if (previous?.url) {
+          onDiscardUploadedUrl?.(previous.url);
+        }
         onChange(
           files.map((f) =>
             f.id === id
@@ -116,6 +131,10 @@ export function ServiceFormulirUploader({ files, onChange }: ServiceFormulirUplo
   };
 
   const removeItem = (id: string) => {
+    const target = files.find((f) => f.id === id);
+    if (target?.url) {
+      onDiscardUploadedUrl?.(target.url);
+    }
     onChange(files.filter((f) => f.id !== id));
   };
 

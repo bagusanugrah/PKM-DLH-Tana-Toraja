@@ -4,6 +4,7 @@ import { getSupabaseServer } from '../../../lib/supabase';
 import { getSessionCitizen } from '../../../lib/citizen-auth';
 import { sendNewComplaintNotification } from '../../../lib/mailer';
 import { OUTSIDE_TANA_TORAJA_ERROR, isWithinTanaToraja } from '../../../lib/toraja-bounds';
+import { removeStoragePathsInChunks } from '../../../lib/storage-cleanup';
 
 const ALLOWED_IMAGE_TYPES = new Map<string, string>([
   ['image/jpeg', 'jpg'],
@@ -138,6 +139,7 @@ export async function POST(request: NextRequest) {
   }
 
   let photoUrl: string | null = null;
+  let uploadedPhotoPath: string | null = null;
   if (photoEntry && typeof photoEntry === 'object' && 'arrayBuffer' in photoEntry && photoEntry.size > 0) {
     const ext = ALLOWED_IMAGE_TYPES.get(photoEntry.type);
     if (!ext) {
@@ -175,6 +177,7 @@ export async function POST(request: NextRequest) {
       .from('complaint-photos')
       .getPublicUrl(storagePath);
 
+    uploadedPhotoPath = storagePath;
     photoUrl = publicUrlData.publicUrl;
   }
 
@@ -200,6 +203,9 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (insertError || !inserted) {
+    if (uploadedPhotoPath) {
+      await removeStoragePathsInChunks(supabase, 'complaint-photos', [uploadedPhotoPath]);
+    }
     console.error('Gagal menyimpan pengaduan ke Supabase:', insertError);
     return NextResponse.json(
       { error: 'Terjadi kesalahan saat menyimpan pengaduan. Silakan coba lagi.' },

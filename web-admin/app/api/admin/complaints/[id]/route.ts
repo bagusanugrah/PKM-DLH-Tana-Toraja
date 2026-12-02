@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminApi } from '../../../../../lib/auth';
+import {
+  collectBucketPathsFromValue,
+  pruneOrphanedStorageFiles,
+  removeCandidatePathsIfUnreferenced,
+} from '../../../../../lib/storage-cleanup';
 
 const VALID_STATUSES = ['Baru', 'Diproses', 'Selesai', 'Ditolak'];
 
@@ -71,7 +76,7 @@ export async function DELETE(
 
   const { data: existing, error: findErr } = await guard.supabase
     .from('complaints')
-    .select('id, status')
+    .select('id, status, photo_url')
     .eq('id', params.id)
     .maybeSingle();
 
@@ -89,6 +94,9 @@ export async function DELETE(
     );
   }
 
+  const photoPaths = new Set<string>();
+  collectBucketPathsFromValue(existing.photo_url, 'complaint-photos', photoPaths);
+
   const { error } = await guard.supabase
     .from('complaints')
     .delete()
@@ -97,6 +105,14 @@ export async function DELETE(
   if (error) {
     return NextResponse.json({ error: 'Gagal menghapus data pengaduan.' }, { status: 500 });
   }
+
+  await removeCandidatePathsIfUnreferenced(guard.supabase, {
+    'complaint-photos': photoPaths,
+  });
+  await pruneOrphanedStorageFiles(guard.supabase, {
+    buckets: ['complaint-photos'],
+    minAgeMs: 2 * 60 * 1000,
+  });
 
   return NextResponse.json({ success: true });
 }

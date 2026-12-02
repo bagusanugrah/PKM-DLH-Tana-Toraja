@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminApi } from '../../../../../lib/auth';
+import {
+  collectBucketPathsFromValue,
+  pruneOrphanedStorageFiles,
+  removeCandidatePathsIfUnreferenced,
+} from '../../../../../lib/storage-cleanup';
 
 const VALID_STATUSES = ['Menunggu', 'Diproses', 'Perlu Perbaikan', 'Disetujui', 'Ditolak'];
 
@@ -77,7 +82,7 @@ export async function DELETE(
 
   const { data: existing, error: findErr } = await guard.supabase
     .from('service_submissions')
-    .select('id, status')
+    .select('id, status, step_data, result_document_url')
     .eq('id', params.id)
     .maybeSingle();
 
@@ -94,6 +99,11 @@ export async function DELETE(
     );
   }
 
+  const attachmentPaths = new Set<string>();
+  const resultPaths = new Set<string>();
+  collectBucketPathsFromValue(existing.step_data, 'service-attachments', attachmentPaths);
+  collectBucketPathsFromValue(existing.result_document_url, 'service-results', resultPaths);
+
   const { error } = await guard.supabase
     .from('service_submissions')
     .delete()
@@ -102,6 +112,15 @@ export async function DELETE(
   if (error) {
     return NextResponse.json({ error: 'Gagal menghapus pengajuan layanan.' }, { status: 500 });
   }
+
+  await removeCandidatePathsIfUnreferenced(guard.supabase, {
+    'service-attachments': attachmentPaths,
+    'service-results': resultPaths,
+  });
+  await pruneOrphanedStorageFiles(guard.supabase, {
+    buckets: ['service-attachments', 'service-results'],
+    minAgeMs: 2 * 60 * 1000,
+  });
 
   return NextResponse.json({ success: true });
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, Pencil, Trash2, Loader2, X, CheckCircle2, Globe, FileText } from 'lucide-react';
 import { DynamicListInput } from '../../../components/DynamicListInput';
 import { OnlineServiceBuilder } from '../../../components/OnlineServiceBuilder';
@@ -54,6 +54,37 @@ export default function LayananAdminPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const unsavedFormulirUrlsRef = useRef<Set<string>>(new Set());
+
+  const deleteUnsavedFormulirUrls = (urls: string[]) => {
+    const clean = urls.filter(Boolean);
+    if (clean.length === 0) return;
+    void fetch('/api/admin/services/upload-formulir', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ urls: clean }),
+    }).catch(() => null);
+  };
+
+  const handleTrackUploadedUrl = (url: string) => {
+    unsavedFormulirUrlsRef.current.add(url);
+  };
+
+  const handleDiscardUploadedUrl = (url: string) => {
+    if (unsavedFormulirUrlsRef.current.has(url)) {
+      unsavedFormulirUrlsRef.current.delete(url);
+      deleteUnsavedFormulirUrls([url]);
+    }
+  };
+
+  const closeModalDiscardUnsaved = () => {
+    const remaining = Array.from(unsavedFormulirUrlsRef.current);
+    unsavedFormulirUrlsRef.current.clear();
+    if (remaining.length > 0) {
+      deleteUnsavedFormulirUrls(remaining);
+    }
+    setModalOpen(false);
+  };
 
   const load = async () => {
     setLoading(true);
@@ -71,6 +102,7 @@ export default function LayananAdminPage() {
   }, []);
 
   const openNew = () => {
+    unsavedFormulirUrlsRef.current.clear();
     setEditing(null);
     setNama('');
     setDeskripsi('');
@@ -89,6 +121,7 @@ export default function LayananAdminPage() {
   };
 
   const openEdit = (row: ServiceRow) => {
+    unsavedFormulirUrlsRef.current.clear();
     setEditing(row);
     setNama(row.nama);
     setDeskripsi(row.deskripsi);
@@ -146,6 +179,7 @@ export default function LayananAdminPage() {
       });
       const json = await res.json();
       if (res.ok) {
+        unsavedFormulirUrlsRef.current.clear();
         setModalOpen(false);
         setToast(editing ? 'Layanan berhasil diperbarui.' : 'Layanan baru ditambahkan.');
         setTimeout(() => setToast(null), 3000);
@@ -257,7 +291,7 @@ export default function LayananAdminPage() {
               <h2 className="text-lg font-extrabold text-gray-900">
                 {editing ? 'Edit Layanan Publik' : 'Tambah Layanan Publik'}
               </h2>
-              <button type="button" onClick={() => setModalOpen(false)} className="p-2 rounded-lg hover:bg-gray-100">
+              <button type="button" onClick={closeModalDiscardUnsaved} className="p-2 rounded-lg hover:bg-gray-100">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -349,7 +383,12 @@ export default function LayananAdminPage() {
                   <label className="block text-sm font-bold text-gray-800 mb-1">Tempat Pengajuan</label>
                   <input type="text" required value={tempat} onChange={(e) => setTempat(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
                 </div>
-                <ServiceFormulirUploader files={formulirFiles} onChange={setFormulirFiles} />
+                <ServiceFormulirUploader
+                  files={formulirFiles}
+                  onChange={setFormulirFiles}
+                  onTrackUploadedUrl={handleTrackUploadedUrl}
+                  onDiscardUploadedUrl={handleDiscardUploadedUrl}
+                />
               </div>
 
               {formError && (
@@ -383,7 +422,7 @@ export default function LayananAdminPage() {
               </label>
 
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2.5 rounded-lg border border-gray-300 text-sm font-semibold min-h-11">
+                <button type="button" onClick={closeModalDiscardUnsaved} className="px-4 py-2.5 rounded-lg border border-gray-300 text-sm font-semibold min-h-11">
                   Batal
                 </button>
                 <button type="submit" disabled={saving} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand hover:bg-brand-light text-white text-sm font-bold min-h-11">

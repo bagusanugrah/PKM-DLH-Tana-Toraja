@@ -55,8 +55,8 @@ export function NavMenu({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
 
   return (
     <nav className="relative" aria-label="Navigasi Utama">
-      {/* Mobile Menu Button */}
-      <div className="md:hidden">
+      {/* Mobile & Tablet Menu Button */}
+      <div className="lg:hidden">
         <button
           ref={buttonRef}
           type="button"
@@ -102,7 +102,7 @@ export function NavMenu({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
       </div>
 
       {/* Desktop Horizontal Menu */}
-      <ul className="hidden md:flex items-center gap-1 lg:gap-2">
+      <ul className="hidden lg:flex items-center gap-1 lg:gap-2">
         {navItems.map((item) => {
           const active = isActive(item.href);
           return (

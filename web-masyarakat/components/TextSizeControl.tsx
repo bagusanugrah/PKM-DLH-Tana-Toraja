@@ -37,7 +37,7 @@ export function TextSizeControl() {
     <button
       type="button"
       onClick={toggleSize}
-      className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-md border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 min-h-11 min-w-11 focus-visible:ring-2 focus-visible:ring-brand transition-colors"
+      className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 text-sm font-medium rounded-md border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 min-h-11 min-w-11 focus-visible:ring-2 focus-visible:ring-brand transition-colors whitespace-nowrap"
       aria-label={isLarge ? 'Kembalikan ukuran teks normal' : 'Perbesar ukuran teks'}
       title={isLarge ? 'Ukuran Teks Normal (100%)' : 'Ukuran Teks Besar (125%)'}
     >

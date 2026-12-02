@@ -21,8 +21,10 @@ PKM-DLH-Tana-Toraja/
 ## 2. Fitur Utama Web Masyarakat (`web-masyarakat`)
 
 ### A. Portal Publik Warga (Tanpa Perlu Akun)
-- **Beranda & Edukasi:** Banner responsif, ringkasan statistik cakupan wilayah, 4 kartu aksi cepat, pengumuman aktif dinas, panduan pemilahan sampah (Organik, Anorganik, B3), Cek Jenis Sampah interaktif, Tips 3R, 3 langkah melapor, dan **FAQ Dinamis** dari Supabase (dengan catatan cek kotak masuk/spam pada halaman OTP & reset password).
-- **Profil Dinas & Kebijakan Privasi:** Visi, misi, tugas pokok, daftar pejabat struktural, kontak & toggle tombol WhatsApp mengambang yang dikontrol dinas, peta kantor interaktif (OpenStreetMap/Leaflet), serta Kebijakan Privasi sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (`/privasi`).
+- **Beranda, Navigasi & Edukasi:** Banner responsif, header mobile/tablet yang ringkas & rapi tanpa tombol menu ganda (`NavMenu` breakpoint `lg`), ringkasan statistik cakupan wilayah, 4 kartu aksi cepat, pengumuman aktif dinas, panduan pemilahan sampah (Organik, Anorganik, B3), Cek Jenis Sampah interaktif, Tips 3R, 3 langkah melapor, dan **FAQ Dinamis** dari Supabase (dengan catatan cek kotak masuk/spam pada halaman OTP & reset password).
+- **Profil Dinas, Struktur Organisasi Dinamis & Kebijakan Privasi (`/profil`, `/privasi`):**
+  - Visi, misi, tugas pokok, daftar **Pimpinan & Pejabat Struktural**, serta **Bagan Struktur Organisasi SVG 100% Dinamis** (digambar otomatis dari hierarki custom Admin, dilengkapi modal **Lihat Ukuran Penuh** dan tombol **Unduh Bagan (.svg)**—tanpa gambar bagan statis).
+  - Kontak resmi, toggle tombol WhatsApp mengambang yang dikontrol dinas, **peta lokasi kantor (`Kantor DLH`)** & tombol **Petunjuk Arah Google Maps** yang tersinkronisasi dari koordinat `kantor_lat` / `kantor_lng` di Supabase, serta Kebijakan Privasi UU PDP (`/privasi`).
 - **Katalog Layanan Publik (`/layanan`):**
   - Menampilkan layanan mode **Info Statis** maupun **Layanan Online Full-Custom** (`Tersedia Online`).
   - Mendukung **multi-berkas formulir unduhan** (0 file untuk layanan murni online, atau 1 maupun lebih file formulir/dokumen pendukung).
@@ -34,7 +36,7 @@ PKM-DLH-Tana-Toraja/
   - Nomor registrasi otomatis (`DLH-YYYYMMDD-XXXX`), notifikasi email masuk ke admin aktif via Gmail SMTP, serta fitur **Lacak Status Pengaduan** publik lengkap dengan tampilan koordinat & tombol **Buka Titik di Google Maps**.
 
 ### B. Akun Warga & Dashboard Warga (`/daftar`, `/masuk`, `/dashboard`)
-- **Pendaftaran Aman Berbasis OTP Email:** Akun warga hanya terbuat di database setelah kode OTP 6 digit yang dikirim via Gmail SMTP berhasil diverifikasi (berlaku 10 menit, maks. 5 percobaan). Dilengkapi fitur Lupa Password & Reset Password dengan deteksi origin domain otomatis.
+- **Pendaftaran Aman Berbasis OTP Email & Lupa Password Informasional:** Akun warga hanya terbuat di database setelah kode OTP 6 digit yang dikirim via Gmail SMTP berhasil diverifikasi (berlaku 10 menit, maks. 5 percobaan). Dilengkapi fitur **Lupa Password & Reset Password** dengan deteksi origin domain otomatis serta pemberitahuan langsung (`HTTP 404` + tautan `/daftar`) apabila email belum terdaftar sebagai akun warga.
 - **Dashboard Akun Warga (`/dashboard`):**
   - Kirim & pantau seluruh riwayat pengaduan akun (ditandai sebagai sumber `Akun Warga`) lengkap dengan paginasi, filter status, pencarian, tampilan titik koordinat & tombol **Buka Titik di Google Maps** untuk mengecek kembali lokasi yang ditandai, serta tombol **Muat Ulang** in-place tanpa memuat ulang seluruh tab.
   - **Chat langsung 2 arah** dengan admin dinas pada setiap pengaduan maupun pengajuan layanan (polling otomatis ringan setiap 6 detik saat kotak chat terbuka).
@@ -65,7 +67,10 @@ PKM-DLH-Tana-Toraja/
   - Hapus satuan maupun **ceklis hapus kolektif berkonfirmasi** yang otomatis membersihkan seluruh data terkait (pengaduan, pengajuan layanan, chat, token OTP/reset, serta semua file di `complaint-photos`, `service-attachments`, dan `service-results`) sekaligus me-logout warga jika sedang aktif login.
 - **Manajemen FAQ Warga (`/faq`):** CRUD FAQ lengkap, kategori bawaan (`Pengaduan`, `Sampah`, `Layanan`, `Umum`) atau custom, pengatur urutan tampil, toggle cepat tampil di Beranda & status aktif.
 - **Manajemen Jadwal, Lokasi & Pengumuman (`/jadwal`, `/lokasi`, `/pengumuman`):** CRUD jadwal angkut, titik TPS/TPS3R/Bank Sampah dengan peta klik koordinat, serta pengumuman dinas.
-- **Profil & Kontak Dinas (`/profil-dinas`):** Edit visi, misi, tugas pokok, pejabat struktural, kontak resmi, nomor WhatsApp, serta toggle aktif/nonaktif tombol WhatsApp mengambang.
+- **Profil, Lokasi Peta Kantor & Struktur Organisasi Custom (`/profil-dinas`):**
+  - Edit visi, misi, tugas pokok, kontak resmi, nomor WhatsApp, serta toggle aktif/nonaktif tombol WhatsApp mengambang.
+  - **Pemilih Titik Peta Kantor Custom:** Klik titik di peta, seret pin, pakai tombol **Pakai GPS Saat Ini**, atau ketik Latitude/Longitude langsung (`kantor_lat`, `kantor_lng`) serta uji lewat **Cek di Google Maps**.
+  - **Editor Struktur Organisasi & Hierarki 100% Custom (`OrgStructureEditor`):** Tambah/ubah jabatan, nama pejabat, sub-keterangan, atasan langsung tanpa batasan level, tipe garis (`Komando Solid` vs `Staf Putus-putus`), warna kartu, dan urutan, lengkap dengan **Pratinjau Langsung Bagan SVG**.
 
 ### C. Backup `.zip` Bertanda Tangan, Restore Ketat, Reset & Audit Storage (`/backup-reset`)
 - **Backup `.zip` Penuh:** Mengekspor seluruh 10 tabel operasional (`site_settings`, `schedules`, `locations`, `services`, `announcements`, `faqs`, `citizen_users`, `complaints`, `service_submissions`, `chat_messages`) dan seluruh file di 3 bucket Storage ke dalam satu arsip `.zip` berisi `data.json`, `manifest.json` (checksum SHA-256 tiap komponen & `projectRef`), dan `SIGNATURE.sig` (`HMAC-SHA256`).
@@ -83,7 +88,7 @@ PKM-DLH-Tana-Toraja/
 ## 4. Langkah Setup Supabase
 
 1. Buat proyek baru di [Supabase](https://supabase.com).
-2. Buka **SQL Editor** di Supabase Dashboard, lalu jalankan seluruh isi file [`supabase/schema.sql`](./supabase/schema.sql) *(skrip bersifat idempoten, aman dijalankan ulang setelah pembaruan skema seperti tabel `faqs` atau kolom `formulir_files`)*.
+2. Buka **SQL Editor** di Supabase Dashboard, lalu jalankan seluruh isi file [`supabase/schema.sql`](./supabase/schema.sql) *(skrip bersifat idempoten, aman dijalankan ulang setelah pembaruan skema seperti tabel `citizen_email_otps`, `faqs`, `formulir_files`, maupun kolom `kantor_lat` / `kantor_lng`)*.
 3. Ambil kredensial di **Project Settings -> API**:
    - `Project URL` -> `NEXT_PUBLIC_SUPABASE_URL`
    - `service_role` key -> `SUPABASE_SERVICE_ROLE_KEY`

@@ -43,8 +43,15 @@ export default function LocationPickerMap({ lat, lng, onChange }: LocationPicker
       iconAnchor: [12, 12],
     });
 
-    const marker = L.marker([startLat, startLng], { icon }).addTo(map);
+    const marker = L.marker([startLat, startLng], { icon, draggable: true }).addTo(map);
     markerRef.current = marker;
+
+    marker.on('dragend', () => {
+      const pos = marker.getLatLng();
+      const draggedLat = Number(pos.lat.toFixed(6));
+      const draggedLng = Number(pos.lng.toFixed(6));
+      onChange(draggedLat, draggedLng);
+    });
 
     map.on('click', (e: L.LeafletMouseEvent) => {
       const clickedLat = Number(e.latlng.lat.toFixed(6));
@@ -63,6 +70,7 @@ export default function LocationPickerMap({ lat, lng, onChange }: LocationPicker
   useEffect(() => {
     if (markerRef.current && Number.isFinite(lat) && Number.isFinite(lng)) {
       markerRef.current.setLatLng([lat, lng]);
+      mapRef.current?.panTo([lat, lng]);
     }
   }, [lat, lng]);
 

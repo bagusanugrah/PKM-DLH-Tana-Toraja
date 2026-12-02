@@ -271,11 +271,17 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
   misi JSONB NOT NULL DEFAULT '[]'::jsonb,
   tugas_pokok JSONB NOT NULL DEFAULT '[]'::jsonb,
   pejabat JSONB NOT NULL DEFAULT '[]'::jsonb,
+  kantor_lat DOUBLE PRECISION NOT NULL DEFAULT -3.1032,
+  kantor_lng DOUBLE PRECISION NOT NULL DEFAULT 119.8517,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 ALTER TABLE public.site_settings
   ADD COLUMN IF NOT EXISTS enable_whatsapp BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE public.site_settings
+  ADD COLUMN IF NOT EXISTS kantor_lat DOUBLE PRECISION NOT NULL DEFAULT -3.1032;
+ALTER TABLE public.site_settings
+  ADD COLUMN IF NOT EXISTS kantor_lng DOUBLE PRECISION NOT NULL DEFAULT 119.8517;
 
 -- 15. Tabel FAQ Dinamis (Bantuan & Jawaban Warga)
 CREATE TABLE IF NOT EXISTS public.faqs (

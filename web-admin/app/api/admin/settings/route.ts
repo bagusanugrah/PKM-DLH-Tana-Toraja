@@ -50,6 +50,8 @@ export async function PATCH(request: NextRequest) {
     'misi',
     'tugas_pokok',
     'pejabat',
+    'kantor_lat',
+    'kantor_lng',
   ];
 
   const updateData: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -57,6 +59,17 @@ export async function PATCH(request: NextRequest) {
     if (body[field] !== undefined) {
       if (field === 'pejabat') {
         updateData.pejabat = normalizeOrgNodes(body.pejabat);
+      } else if (field === 'kantor_lat' || field === 'kantor_lng') {
+        const num = Number(body[field]);
+        const validRange =
+          field === 'kantor_lat' ? num >= -90 && num <= 90 : num >= -180 && num <= 180;
+        if (!Number.isFinite(num) || !validRange) {
+          return NextResponse.json(
+            { error: 'Koordinat lokasi kantor tidak valid.' },
+            { status: 400 }
+          );
+        }
+        updateData[field] = num;
       } else {
         updateData[field] =
           typeof body[field] === 'string' ? (body[field] as string).trim() : body[field];
@@ -72,7 +85,16 @@ export async function PATCH(request: NextRequest) {
     .single();
 
   if (error) {
-    return NextResponse.json({ error: 'Gagal menyimpan pengaturan dinas.' }, { status: 500 });
+    const missingCols =
+      error.message?.includes('kantor_lat') || error.message?.includes('kantor_lng');
+    return NextResponse.json(
+      {
+        error: missingCols
+          ? 'Kolom koordinat kantor (kantor_lat / kantor_lng) belum tersedia di Supabase. Jalankan ulang supabase/schema.sql di SQL Editor.'
+          : 'Gagal menyimpan pengaturan dinas.',
+      },
+      { status: 500 }
+    );
   }
   return NextResponse.json({ success: true, data });
 }

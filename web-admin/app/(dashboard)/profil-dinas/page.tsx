@@ -1,18 +1,43 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Loader2, CheckCircle2, Save } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import {
+  Loader2,
+  CheckCircle2,
+  Save,
+  MapPin,
+  Navigation,
+  ExternalLink,
+  AlertCircle,
+} from 'lucide-react';
 import { DynamicListInput } from '../../../components/DynamicListInput';
 import { OrgStructureEditor } from '../../../components/OrgStructureEditor';
 import { normalizeOrgNodes, type PejabatNode } from '../../../lib/org-structure';
+
+const LocationPickerMap = dynamic(
+  () => import('../../../components/LocationPickerMap'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-56 sm:h-64 rounded-lg border border-gray-300 bg-gray-100 flex items-center justify-center text-xs text-gray-600">
+        Memuat peta interaktif kantor...
+      </div>
+    ),
+  }
+);
 
 export default function ProfilDinasAdminPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [namaDinas, setNamaDinas] = useState('Dinas Lingkungan Hidup Kabupaten Tana Toraja');
   const [alamat, setAlamat] = useState('');
+  const [kantorLat, setKantorLat] = useState(-3.1032);
+  const [kantorLng, setKantorLng] = useState(119.8517);
+  const [gpsLoading, setGpsLoading] = useState(false);
   const [jamLayanan, setJamLayanan] = useState('');
   const [telepon, setTelepon] = useState('');
   const [emailPublik, setEmailPublik] = useState('');
@@ -35,6 +60,8 @@ export default function ProfilDinasAdminPage() {
         if (d) {
           setNamaDinas(d.nama_dinas || 'Dinas Lingkungan Hidup Kabupaten Tana Toraja');
           setAlamat(d.alamat || '');
+          setKantorLat(Number.isFinite(Number(d.kantor_lat)) ? Number(d.kantor_lat) : -3.1032);
+          setKantorLng(Number.isFinite(Number(d.kantor_lng)) ? Number(d.kantor_lng) : 119.8517);
           setJamLayanan(d.jam_layanan || '');
           setTelepon(d.telepon || '');
           setEmailPublik(d.email_publik || '');
@@ -55,10 +82,32 @@ export default function ProfilDinasAdminPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  const handleUseCurrentGps = () => {
+    if (!navigator.geolocation) {
+      setErrorMsg('Browser Anda tidak mendukung fitur GPS.');
+      return;
+    }
+    setErrorMsg(null);
+    setGpsLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setKantorLat(Number(pos.coords.latitude.toFixed(6)));
+        setKantorLng(Number(pos.coords.longitude.toFixed(6)));
+        setGpsLoading(false);
+      },
+      () => {
+        setErrorMsg('Gagal membaca lokasi GPS perangkat. Pastikan izin lokasi diaktifkan atau klik titik langsung di peta.');
+        setGpsLoading(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setToast(null);
+    setErrorMsg(null);
     try {
       const res = await fetch('/api/admin/settings', {
         method: 'PATCH',
@@ -66,6 +115,8 @@ export default function ProfilDinasAdminPage() {
         body: JSON.stringify({
           nama_dinas: namaDinas,
           alamat,
+          kantor_lat: kantorLat,
+          kantor_lng: kantorLng,
           jam_layanan: jamLayanan,
           telepon,
           email_publik: emailPublik,
@@ -86,9 +137,12 @@ export default function ProfilDinasAdminPage() {
           })),
         }),
       });
+      const json = await res.json().catch(() => ({}));
       if (res.ok) {
-        setToast('Pengaturan kontak & profil dinas berhasil disimpan.');
+        setToast('Pengaturan kontak, lokasi peta, & profil dinas berhasil disimpan.');
         setTimeout(() => setToast(null), 3500);
+      } else {
+        setErrorMsg(json.error || 'Gagal menyimpan pengaturan dinas.');
       }
     } finally {
       setSaving(false);
@@ -119,6 +173,12 @@ export default function ProfilDinasAdminPage() {
         <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-300 text-sm text-emerald-900 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-700" />
           <span>{toast}</span>
+        </div>
+      )}
+      {errorMsg && (
+        <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-300 text-sm text-red-900 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
@@ -165,6 +225,78 @@ export default function ProfilDinasAdminPage() {
           <div className="sm:col-span-2">
             <label className="block text-sm font-bold text-gray-800 mb-1">YouTube URL</label>
             <input type="url" value={youtubeUrl} onChange={(e) => setYoutubeUrl(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+          </div>
+
+          <div className="sm:col-span-2 p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-gray-900">
+                  <MapPin className="w-4 h-4 text-brand" />
+                  Titik Koordinat Lokasi Kantor di Peta (Custom)
+                </span>
+                <p className="text-xs text-gray-600 mt-0.5">
+                  Klik titik pada peta, seret pin hijau, gunakan GPS perangkat, atau isi angka Latitude/Longitude langsung. Pin ini tampil di halaman Profil &amp; tombol Google Maps warga.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleUseCurrentGps}
+                  disabled={gpsLoading}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-100 text-xs font-bold text-gray-800 min-h-10"
+                >
+                  {gpsLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Navigation className="w-3.5 h-3.5 text-brand" />
+                  )}
+                  <span>Pakai GPS Saat Ini</span>
+                </button>
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${kantorLat},${kantorLng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-brand/10 hover:bg-brand/20 text-brand text-xs font-bold min-h-10"
+                >
+                  <span>Cek di Google Maps</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+
+            <LocationPickerMap
+              lat={kantorLat}
+              lng={kantorLng}
+              onChange={(lat, lng) => {
+                setKantorLat(lat);
+                setKantorLng(lng);
+              }}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Latitude Kantor</label>
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  value={kantorLat}
+                  onChange={(e) => setKantorLat(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm font-mono min-h-10"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Longitude Kantor</label>
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  value={kantorLng}
+                  onChange={(e) => setKantorLng(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm font-mono min-h-10"
+                />
+              </div>
+            </div>
           </div>
         </div>
 

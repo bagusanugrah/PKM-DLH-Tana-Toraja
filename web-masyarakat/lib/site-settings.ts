@@ -40,6 +40,14 @@ export async function fetchSiteBundle(): Promise<DynamicSiteBundle> {
               instagram: data.instagram_url ?? siteConfig.social.instagram,
               youtube: data.youtube_url ?? siteConfig.social.youtube,
             },
+            koordinatKantor: {
+              lat: Number.isFinite(Number(data.kantor_lat))
+                ? Number(data.kantor_lat)
+                : siteConfig.koordinatKantor.lat,
+              lng: Number.isFinite(Number(data.kantor_lng))
+                ? Number(data.kantor_lng)
+                : siteConfig.koordinatKantor.lng,
+            },
           },
           profil: {
             ...profilData,

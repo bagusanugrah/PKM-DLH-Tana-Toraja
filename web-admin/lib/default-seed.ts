@@ -21,6 +21,8 @@ export const DEFAULT_SITE_SETTINGS_SEED = {
   whatsapp: '6281234567890',
   whatsapp_formatted: '0812-3456-7890',
   enable_whatsapp: true,
+  kantor_lat: -3.1032,
+  kantor_lng: 119.8517,
   facebook_url: 'https://facebook.com/dlh.tanatoraja',
   instagram_url: 'https://instagram.com/dlh_tanatoraja',
   youtube_url: 'https://youtube.com/@dlhtanatoraja',

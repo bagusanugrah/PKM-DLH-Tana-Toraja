@@ -71,9 +71,10 @@ export default function LeafletMap({ locations }: LeafletMapProps) {
         });
 
         const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}`;
+        const badgeText = loc.badgeLabel || loc.jenis;
         const popupHtml = `
           <div style="min-width:200px;font-family:sans-serif;line-height:1.4;">
-            <span style="display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:${color}1A;color:${color};margin-bottom:4px;">${escapeHtml(loc.jenis)}</span>
+            <span style="display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:${color}1A;color:${color};margin-bottom:4px;">${escapeHtml(badgeText)}</span>
             <div style="font-weight:700;font-size:14px;color:#111827;margin-bottom:4px;">${escapeHtml(loc.nama)}</div>
             <div style="font-size:12px;color:#4B5563;margin-bottom:4px;">${escapeHtml(loc.alamat)}</div>
             <div style="font-size:12px;color:#374151;margin-bottom:8px;"><strong>Jam Buka:</strong> ${escapeHtml(loc.jamBuka)}</div>

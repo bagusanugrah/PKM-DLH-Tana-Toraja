@@ -25,6 +25,7 @@ export function OfficeMap({ nama, alamat, jamLayanan, lat, lng }: OfficeMapProps
     {
       nama,
       jenis: 'TPS3R',
+      badgeLabel: 'Kantor DLH',
       alamat,
       jamBuka: jamLayanan,
       lat,

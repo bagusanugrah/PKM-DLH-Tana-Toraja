@@ -7,6 +7,7 @@ export interface LokasiItem {
   id?: string;
   nama: string;
   jenis: JenisLokasi;
+  badgeLabel?: string;
   alamat: string;
   jamBuka: string;
   lat: number;

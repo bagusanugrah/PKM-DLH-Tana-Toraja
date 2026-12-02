@@ -30,10 +30,14 @@ export async function POST(request: NextRequest) {
     .maybeSingle();
 
   if (!user) {
-    return NextResponse.json({
-      success: true,
-      message: 'Jika email tersebut terdaftar, tautan reset password telah dikirim. Periksa kotak masuk atau folder Spam Anda.',
-    });
+    return NextResponse.json(
+      {
+        error:
+          'Email tersebut belum terdaftar sebagai akun warga. Periksa kembali penulisan email atau silakan daftar akun baru.',
+        notRegistered: true,
+      },
+      { status: 404 }
+    );
   }
 
   await supabase

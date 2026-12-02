@@ -8,11 +8,13 @@ export default function LupaPasswordWargaPage() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notRegistered, setNotRegistered] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNotRegistered(false);
     setSuccessMsg(null);
     setLoading(true);
     try {
@@ -22,8 +24,12 @@ export default function LupaPasswordWargaPage() {
         body: JSON.stringify({ email }),
       });
       const json = await res.json();
-      if (!res.ok) setError(json.error || 'Gagal memproses permintaan.');
-      else setSuccessMsg(json.message);
+      if (!res.ok) {
+        setError(json.error || 'Gagal memproses permintaan.');
+        setNotRegistered(Boolean(json.notRegistered || res.status === 404));
+      } else {
+        setSuccessMsg(json.message);
+      }
     } catch {
       setError('Gagal terhubung ke server.');
     } finally {
@@ -48,7 +54,17 @@ export default function LupaPasswordWargaPage() {
         {error && (
           <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-            <span>{error}</span>
+            <div className="space-y-1.5">
+              <span className="block">{error}</span>
+              {notRegistered && (
+                <Link
+                  href="/daftar"
+                  className="inline-block text-xs font-bold text-brand hover:underline"
+                >
+                  Belum punya akun? Daftar Akun Baru (OTP) &rarr;
+                </Link>
+              )}
+            </div>
           </div>
         )}
         {successMsg && (

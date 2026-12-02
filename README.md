@@ -8,8 +8,10 @@ Sistem web terpadu untuk **Dinas Lingkungan Hidup (DLH) Kabupaten Tana Toraja** 
 
 ```
 PKM-DLH-Tana-Toraja/
+├── docs/
+│   └── User-Manual-Pegawai-DLH-Tana-Toraja.pdf  # Panduan operasional pegawai DLH (PDF)
 ├── supabase/
-│   └── schema.sql        # Skema 15 tabel PostgreSQL, index, RLS, 3 Storage bucket, & data seed awal
+│   └── schema.sql        # Skema 16 tabel PostgreSQL, index, RLS, 3 Storage bucket, & data seed awal
 ├── web-masyarakat/       # Project Vercel #1 — Portal Publik & Dashboard Warga (Port 3000)
 └── web-admin/            # Project Vercel #2 — Dashboard Admin Dinas (Port 3001)
 ```
@@ -29,15 +31,16 @@ PKM-DLH-Tana-Toraja/
   - Peta interaktif **Leaflet** titik TPS, TPS3R, dan Bank Sampah dari Supabase + daftar lokasi dengan tombol Petunjuk Arah.
 - **Pengaduan Cepat & Lacak Status (`/pengaduan`):**
   - Formulir pengaduan langsung tanpa login, pemilih titik koordinat peta interaktif dengan pembatas geografis wilayah Kabupaten Tana Toraja (*geofencing*), serta upload foto bukti ke Supabase Storage (`complaint-photos`).
-  - Nomor registrasi otomatis (`DLH-YYYYMMDD-XXXX`), notifikasi email masuk ke admin aktif via Gmail SMTP, serta fitur **Lacak Status Pengaduan** publik.
+  - Nomor registrasi otomatis (`DLH-YYYYMMDD-XXXX`), notifikasi email masuk ke admin aktif via Gmail SMTP, serta fitur **Lacak Status Pengaduan** publik lengkap dengan tampilan koordinat & tombol **Buka Titik di Google Maps**.
 
 ### B. Akun Warga & Dashboard Warga (`/daftar`, `/masuk`, `/dashboard`)
 - **Pendaftaran Aman Berbasis OTP Email:** Akun warga hanya terbuat di database setelah kode OTP 6 digit yang dikirim via Gmail SMTP berhasil diverifikasi (berlaku 10 menit, maks. 5 percobaan). Dilengkapi fitur Lupa Password & Reset Password dengan deteksi origin domain otomatis.
 - **Dashboard Akun Warga (`/dashboard`):**
-  - Kirim & pantau seluruh riwayat pengaduan akun (ditandai sebagai sumber `Akun Warga`) lengkap dengan paginasi, filter status, dan pencarian.
-  - **Chat langsung 2 arah** dengan admin dinas pada setiap pengaduan maupun pengajuan layanan.
-  - **Pengajuan Layanan Online Custom (`LYN-YYYYMMDD-XXXX`):** Alur bertahap dinamis (Tahap Info, Formulir Custom dengan teks/angka/tanggal/pilihan/upload berkas ke `service-attachments`, dan Status Penerbitan), revisi pengajuan apabila berstatus *Perlu Perbaikan*, serta unduh surat/dokumen hasil resmi (`service-results`).
-  - **Auto-Logout Keamanan Sesi:** Secara otomatis memantau validitas sesi (`/api/citizen/me` & respons `401`) sehingga jika akun dihapus admin atau sistem direset/direstore, cookie langsung dibersihkan dan browser diarahkan keluar ke `/masuk`.
+  - Kirim & pantau seluruh riwayat pengaduan akun (ditandai sebagai sumber `Akun Warga`) lengkap dengan paginasi, filter status, pencarian, tampilan titik koordinat & tombol **Buka Titik di Google Maps** untuk mengecek kembali lokasi yang ditandai, serta tombol **Muat Ulang** in-place tanpa memuat ulang seluruh tab.
+  - **Chat langsung 2 arah** dengan admin dinas pada setiap pengaduan maupun pengajuan layanan (polling otomatis ringan setiap 6 detik saat kotak chat terbuka).
+  - **Pengajuan Layanan Online Custom (`LYN-YYYYMMDD-XXXX`):** Alur bertahap dinamis (Tahap Info, Formulir Custom dengan teks/angka/tanggal/pilihan/upload berkas ke `service-attachments`, dan Status Penerbitan), revisi pengajuan apabila berstatus *Perlu Perbaikan*, tombol **Muat Ulang** in-place, serta unduh surat/dokumen hasil resmi (`service-results`).
+  - **Profil Akun Mandiri:** Ganti email warga dengan syarat verifikasi **OTP 6 digit ke email baru** + konfirmasi password saat ini (`citizen_email_otps`), ubah biodata, dan ubah password dengan field wajib **Konfirmasi Password Baru** untuk mencegah salah ketik.
+  - **Auto-Logout & Data Real-Time Tanpa Cache Usang:** Konfigurasi `force-dynamic`, header `Cache-Control: no-store`, dan `staleTimes: 0` memastikan data selalu segar; sekaligus memantau validitas sesi (`/api/citizen/me` & respons `401`) agar jika akun dihapus admin atau sistem direset/direstore, cookie dibersihkan dan browser langsung keluar ke `/masuk`.
 
 ---
 
@@ -51,8 +54,8 @@ PKM-DLH-Tana-Toraja/
 - **Auto-Logout Sesi Invalid:** Watcher `/api/auth/me` di `AdminShell` otomatis mengeluarkan admin ke `/login` apabila sesi diinvalidasi (misalnya saat Reset atau Restore).
 
 ### B. Manajemen Operasional, Layanan & Konten Publik
-- **Ringkasan Dashboard (`/`):** Statistik jumlah pengaduan, kategori masalah, dan laporan terbaru.
-- **Pengaduan Warga (`/pengaduan`):** Filter status & sumber (`Akun Warga` vs `Via Web`), lihat foto & titik koordinat lokasi, ubah status/petugas/catatan tindak lanjut, chat langsung dengan pelapor berakun, export CSV per halaman, serta hapus satuan atau **ceklis hapus kolektif berkonfirmasi** (khusus status `Selesai` / `Ditolak`).
+- **Ringkasan Dashboard (`/`) & Segarkan Data Tanpa Cache Usang:** Statistik jumlah pengaduan, kategori masalah, dan laporan terbaru dimuat dinamis tanpa cache router usang (`staleTimes: 0`, `force-dynamic`, `no-store`) serta dilengkapi tombol **Segarkan Data** in-place pada halaman utama, pengaduan, pengajuan layanan, dan akun warga agar admin cukup menyegarkan tabel tanpa *hard refresh* seluruh halaman atau membebani traffic dengan polling latar belakang.
+- **Pengaduan Warga (`/pengaduan`):** Filter status & sumber (`Akun Warga` vs `Via Web`), lihat **Email Pelapor** (khusus pelapor via Akun Warga lengkap dengan tautan `mailto:` dan kolom CSV), foto bukti, koordinat & tombol **Buka Titik di Google Maps**, ubah status/petugas/catatan tindak lanjut, chat langsung 2 arah dengan pelapor berakun, export CSV per halaman, serta hapus satuan atau **ceklis hapus kolektif berkonfirmasi** (khusus status `Selesai` / `Ditolak`).
 - **Pengajuan Layanan (`/pengajuan-layanan`):** Periksa isian & berkas pemohon, ubah status pengajuan maupun per tahap, chat langsung dengan pemohon, unggah surat/dokumen hasil resmi (`service-results`), serta hapus satuan atau **ceklis hapus kolektif berkonfirmasi** (khusus status `Ditolak`).
 - **Manajemen Layanan Publik (`/layanan`):**
   - Pilih mode **Info Statis** atau **Layanan Online (Full Custom)** dengan perancang tahap & field custom (`OnlineServiceBuilder`).

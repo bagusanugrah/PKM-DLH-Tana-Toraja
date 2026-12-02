@@ -9,6 +9,7 @@ function MasukForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get('next') || '/dashboard';
+  const sessionEndedReason = searchParams.get('reason') === 'akun-dihapus';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,6 +43,13 @@ function MasukForm() {
 
   return (
     <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-5">
+      {sessionEndedReason && !error && (
+        <div role="alert" className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-900 flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 text-amber-700 flex-shrink-0 mt-0.5" />
+          <span>Sesi Anda telah berakhir secara otomatis karena akun sudah tidak terdaftar atau telah dihapus oleh administrator.</span>
+        </div>
+      )}
+
       {error && (
         <div role="alert" className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800 flex items-start gap-2">
           <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />

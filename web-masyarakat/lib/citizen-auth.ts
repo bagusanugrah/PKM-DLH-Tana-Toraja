@@ -160,11 +160,15 @@ export async function requireCitizenApi() {
 
   const citizen = await getSessionCitizen();
   if (!citizen) {
+    const res = NextResponse.json(
+      { error: 'Sesi Anda telah berakhir atau akun tidak ditemukan. Silakan masuk kembali.' },
+      { status: 401 }
+    );
+    if (cookies().has(CITIZEN_COOKIE_NAME)) {
+      clearCitizenCookie(res);
+    }
     return {
-      errorResponse: NextResponse.json(
-        { error: 'Silakan masuk ke akun warga terlebih dahulu.' },
-        { status: 401 }
-      ),
+      errorResponse: res,
     };
   }
 

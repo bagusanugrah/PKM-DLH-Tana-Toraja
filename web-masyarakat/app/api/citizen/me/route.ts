@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  CITIZEN_COOKIE_NAME,
+  clearCitizenCookie,
   getSessionCitizen,
   hashPassword,
   requireCitizenApi,
@@ -8,9 +10,16 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const user = await getSessionCitizen();
-  return NextResponse.json({ user });
+  const res = NextResponse.json(
+    { user },
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
+  if (!user && request.cookies.has(CITIZEN_COOKIE_NAME)) {
+    clearCitizenCookie(res);
+  }
+  return res;
 }
 
 export async function PATCH(request: NextRequest) {

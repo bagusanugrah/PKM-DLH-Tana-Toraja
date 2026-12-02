@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import {
   Download,
   UploadCloud,
@@ -49,8 +48,6 @@ function triggerBlobDownload(blob: Blob, filename: string) {
 }
 
 export default function BackupResetPage() {
-  const router = useRouter();
-
   // Export state
   const [exporting, setExporting] = useState(false);
 
@@ -158,7 +155,8 @@ export default function BackupResetPage() {
       setRestoreFile(null);
       setVerifiedSummary(null);
       setRestoreConfirmText('');
-      showToast('success', json.message || 'Seluruh data dari backup berhasil dipulihkan.');
+      window.location.replace('/login?reason=restore');
+      return;
     } catch {
       setRestoreError('Gagal terhubung ke server saat proses restore.');
     } finally {
@@ -240,16 +238,8 @@ export default function BackupResetPage() {
       setResetModalOpen(false);
       setResetStepMsg(null);
 
-      if (resetJson.loggedOut) {
-        router.push('/login');
-        router.refresh();
-        return;
-      }
-
-      showToast(
-        'success',
-        `${resetJson.message} Backup otomatis disimpan sebagai ${filename}.`
-      );
+      window.location.replace('/login?reason=reset');
+      return;
     } catch {
       setResetError('Terjadi kesalahan jaringan. Proses reset dihentikan.');
       setResetStepMsg(null);
@@ -397,6 +387,9 @@ export default function BackupResetPage() {
             </div>
 
             <div className="pt-2 border-t border-emerald-200 space-y-3">
+              <p className="text-xs text-emerald-900 font-medium">
+                Catatan: Setelah restore selesai, seluruh sesi akun warga maupun admin yang sedang login otomatis dikeluarkan dan diminta masuk kembali.
+              </p>
               <div>
                 <label className="block text-xs font-bold text-gray-800 mb-1">
                   Ketik <code className="bg-white px-1.5 py-0.5 rounded border">RESTORE BACKUP</code> untuk menimpa data saat ini dengan isi backup:
@@ -485,6 +478,9 @@ export default function BackupResetPage() {
                   </li>
                   <li>
                     <strong>Pulihkan Default:</strong> Profil dinas, jadwal, lokasi TPS, layanan, pengumuman, dan FAQ dikembalikan ke data seed bawaan.
+                  </li>
+                  <li>
+                    <strong>Logout Semua Akun:</strong> Seluruh sesi akun yang sedang aktif (warga maupun admin) otomatis dikeluarkan dan diminta login ulang.
                   </li>
                 </ol>
               </div>

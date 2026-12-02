@@ -157,11 +157,15 @@ export async function requireAdminApi() {
 
   const admin = await getSessionAdmin();
   if (!admin) {
+    const res = NextResponse.json(
+      { error: 'Sesi login tidak valid atau telah berakhir. Silakan masuk kembali.' },
+      { status: 401 }
+    );
+    if (cookies().has(SESSION_COOKIE_NAME)) {
+      clearSessionCookie(res);
+    }
     return {
-      errorResponse: NextResponse.json(
-        { error: 'Sesi login tidak valid atau telah berakhir. Silakan masuk kembali.' },
-        { status: 401 }
-      ),
+      errorResponse: res,
     };
   }
 

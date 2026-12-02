@@ -1,12 +1,14 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { UserCircle2 } from 'lucide-react';
 import { NavMenu } from './NavMenu';
 import { TextSizeControl } from './TextSizeControl';
 import { TongkonanIcon } from './TorajaOrnament';
 import { siteConfig, SiteConfig } from '../content/site';
+import { CITIZEN_SESSION_INVALID_EVENT } from '../lib/citizen-session-client';
 
 export function Header({
   site = siteConfig,
@@ -16,7 +18,78 @@ export function Header({
   citizenName?: string | null;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const isHomePage = pathname === '/';
+
+  const [activeCitizenName, setActiveCitizenName] = useState<string | null>(citizenName);
+  const loggingOutRef = useRef(false);
+
+  useEffect(() => {
+    setActiveCitizenName(citizenName);
+  }, [citizenName]);
+
+  useEffect(() => {
+    const isDashboard = pathname.startsWith('/dashboard');
+    if (!activeCitizenName && !isDashboard) return;
+
+    let cancelled = false;
+
+    const forceClientLogout = async () => {
+      if (loggingOutRef.current || cancelled) return;
+      loggingOutRef.current = true;
+      try {
+        await fetch('/api/citizen/auth/logout', { method: 'POST' }).catch(() => null);
+        if (cancelled) return;
+        setActiveCitizenName(null);
+        if (pathname.startsWith('/dashboard')) {
+          window.location.replace('/masuk?reason=akun-dihapus');
+          return;
+        }
+        router.refresh();
+      } finally {
+        setTimeout(() => {
+          loggingOutRef.current = false;
+        }, 1500);
+      }
+    };
+
+    const verifySession = async () => {
+      try {
+        const res = await fetch('/api/citizen/me', { cache: 'no-store' });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!cancelled && !json.user) {
+          await forceClientLogout();
+        }
+      } catch {
+        // Abaikan error jaringan sementara agar tidak salah logout
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void verifySession();
+      }
+    };
+
+    const handleInvalidEvent = () => {
+      void forceClientLogout();
+    };
+
+    void verifySession();
+    const timer = setInterval(verifySession, 10000);
+    window.addEventListener('focus', verifySession);
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener(CITIZEN_SESSION_INVALID_EVENT, handleInvalidEvent);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener('focus', verifySession);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener(CITIZEN_SESSION_INVALID_EVENT, handleInvalidEvent);
+    };
+  }, [activeCitizenName, pathname, router]);
 
   return (
     <>
@@ -61,18 +134,18 @@ export function Header({
             {/* Right actions */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
               <div className="hidden lg:block">
-                <NavMenu isLoggedIn={Boolean(citizenName)} />
+                <NavMenu isLoggedIn={Boolean(activeCitizenName)} />
               </div>
 
               <TextSizeControl />
 
               {/* Akun / Dashboard Warga Button (desktop & tablet) */}
               <Link
-                href={citizenName ? '/dashboard' : '/masuk'}
+                href={activeCitizenName ? '/dashboard' : '/masuk'}
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-gray-300 bg-gray-50 hover:bg-gray-100 text-gray-800 font-semibold text-sm min-h-11 transition-colors"
               >
                 <UserCircle2 className="w-4 h-4 text-brand" aria-hidden="true" />
-                <span>{citizenName ? 'Dashboard' : 'Masuk'}</span>
+                <span>{activeCitizenName ? 'Dashboard' : 'Masuk'}</span>
               </Link>
 
               {/* F02 Pengaduan Button: Tampil di header mobile (< lg) saat menu navigasi berada di dalam tombol Menu */}
@@ -90,7 +163,7 @@ export function Header({
 
               {/* Mobile menu trigger */}
               <div className="lg:hidden">
-                <NavMenu isLoggedIn={Boolean(citizenName)} />
+                <NavMenu isLoggedIn={Boolean(activeCitizenName)} />
               </div>
             </div>
           </div>

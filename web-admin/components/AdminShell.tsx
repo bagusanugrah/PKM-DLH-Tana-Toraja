@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -49,8 +49,46 @@ export function AdminShell({ admin, children }: AdminShellProps) {
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const forcingLogoutRef = useRef(false);
 
   const publicSiteUrl = process.env.NEXT_PUBLIC_PUBLIC_SITE_URL?.trim() || '';
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const verifyAdminSession = async () => {
+      if (forcingLogoutRef.current || cancelled) return;
+      try {
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!cancelled && !json.admin && !forcingLogoutRef.current) {
+          forcingLogoutRef.current = true;
+          await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
+          window.location.replace('/login?reason=session-ended');
+        }
+      } catch {
+        // Abaikan gangguan jaringan sementara
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void verifyAdminSession();
+      }
+    };
+
+    const timer = setInterval(verifyAdminSession, 10000);
+    window.addEventListener('focus', verifyAdminSession);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener('focus', verifyAdminSession);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';

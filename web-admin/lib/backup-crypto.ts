@@ -588,6 +588,52 @@ function guessContentType(objectPath: string): string {
   return map[ext] || 'application/octet-stream';
 }
 
+async function rotateAdminUsersAndClearTokens(
+  supabase: SupabaseClient,
+  resetAdminAccount: boolean
+): Promise<void> {
+  // Bersihkan OTP/token reset admin dan rotasi UUID admin_users agar seluruh sesi admin lama otomatis ter-logout
+  await supabase
+    .from('admin_password_resets')
+    .delete()
+    .neq('id', '00000000-0000-0000-0000-000000000000');
+  await supabase
+    .from('admin_otps')
+    .delete()
+    .neq('id', '00000000-0000-0000-0000-000000000000');
+
+  if (resetAdminAccount) {
+    await supabase
+      .from('admin_users')
+      .delete()
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+    await insertInChunks(supabase, 'admin_users', [DEFAULT_ADMIN_SEED]);
+    return;
+  }
+
+  const { data: existingAdmins } = await supabase
+    .from('admin_users')
+    .select('email, password_hash, nama, jabatan, is_default_email');
+
+  if (existingAdmins && existingAdmins.length > 0) {
+    await supabase
+      .from('admin_users')
+      .delete()
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+    await insertInChunks(
+      supabase,
+      'admin_users',
+      existingAdmins.map((a) => ({
+        email: a.email,
+        password_hash: a.password_hash,
+        nama: a.nama,
+        jabatan: a.jabatan,
+        is_default_email: Boolean(a.is_default_email),
+      }))
+    );
+  }
+}
+
 export async function executeRestoreFromArchive(
   supabase: SupabaseClient,
   archive: VerifiedBackupArchive
@@ -608,11 +654,40 @@ export async function executeRestoreFromArchive(
     }
   }
 
+  // Remap UUID citizen_users agar seluruh sesi warga aktif sebelum restore ikut ter-logout otomatis
+  const citizenIdMap = new Map<string, string>();
+  const remappedCitizens = (archive.data.tables.citizen_users || []).map((row) => {
+    const oldId = typeof row.id === 'string' ? row.id : '';
+    const newId = crypto.randomUUID();
+    if (oldId) citizenIdMap.set(oldId, newId);
+    return { ...row, id: newId };
+  });
+
+  const remappedComplaints = (archive.data.tables.complaints || []).map((row) => {
+    const oldCid = typeof row.citizen_id === 'string' ? row.citizen_id : null;
+    if (!oldCid) return row;
+    return { ...row, citizen_id: citizenIdMap.get(oldCid) ?? null };
+  });
+
+  const remappedSubmissions = (archive.data.tables.service_submissions || []).map((row) => {
+    const oldCid = typeof row.citizen_id === 'string' ? row.citizen_id : '';
+    return { ...row, citizen_id: citizenIdMap.get(oldCid) ?? oldCid };
+  });
+
   // Masukkan ulang baris tabel sesuai urutan parent -> child
   for (const table of BACKUP_TABLES) {
-    const rows = archive.data.tables[table] || [];
+    const rows =
+      table === 'citizen_users'
+        ? remappedCitizens
+        : table === 'complaints'
+        ? remappedComplaints
+        : table === 'service_submissions'
+        ? remappedSubmissions
+        : archive.data.tables[table] || [];
     await insertInChunks(supabase, table, rows);
   }
+
+  await rotateAdminUsersAndClearTokens(supabase, false);
 }
 
 export async function executeResetToDefaults(
@@ -629,19 +704,5 @@ export async function executeResetToDefaults(
   await insertInChunks(supabase, 'announcements', DEFAULT_ANNOUNCEMENTS_SEED);
   await insertInChunks(supabase, 'faqs', DEFAULT_FAQS_SEED);
 
-  if (resetAdminAccount) {
-    await supabase
-      .from('admin_password_resets')
-      .delete()
-      .neq('id', '00000000-0000-0000-0000-000000000000');
-    await supabase
-      .from('admin_otps')
-      .delete()
-      .neq('id', '00000000-0000-0000-0000-000000000000');
-    await supabase
-      .from('admin_users')
-      .delete()
-      .neq('id', '00000000-0000-0000-0000-000000000000');
-    await insertInChunks(supabase, 'admin_users', [DEFAULT_ADMIN_SEED]);
-  }
+  await rotateAdminUsersAndClearTokens(supabase, resetAdminAccount);
 }

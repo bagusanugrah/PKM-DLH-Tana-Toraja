@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { ExtendedLayanan } from '../lib/services';
 import { normalizeServiceFormulirFiles, type ServiceStepConfig } from '../lib/service-types';
+import { notifyCitizenSessionInvalid } from '../lib/citizen-session-client';
 
 export interface FileAnswer {
   url: string;
@@ -67,6 +68,10 @@ export function OnlineServiceWizard({
       const fd = new FormData();
       fd.append('file', file);
       const res = await fetch('/api/citizen/upload', { method: 'POST', body: fd });
+      if (res.status === 401) {
+        notifyCitizenSessionInvalid();
+        return;
+      }
       const json = await res.json();
       if (!res.ok) {
         setError(json.error || 'Gagal mengunggah berkas.');
@@ -145,6 +150,10 @@ export function OnlineServiceWizard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (res.status === 401) {
+        notifyCitizenSessionInvalid();
+        return;
+      }
       const json = await res.json();
       if (!res.ok) {
         setError(json.error || 'Gagal mengirim pengajuan layanan.');

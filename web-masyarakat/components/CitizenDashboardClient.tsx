@@ -28,6 +28,7 @@ import { Pagination } from './Pagination';
 import { ChatPanel } from './ChatPanel';
 import { OnlineServiceWizard } from './OnlineServiceWizard';
 import { ComplaintMapPicker } from './ComplaintMapPicker';
+import { notifyCitizenSessionInvalid } from '../lib/citizen-session-client';
 
 interface ComplaintItem {
   id: string;
@@ -153,6 +154,10 @@ export function CitizenDashboardClient({
       });
       if (cSearch.trim()) p.set('q', cSearch.trim());
       const res = await fetch(`/api/citizen/complaints?${p.toString()}`);
+      if (res.status === 401) {
+        notifyCitizenSessionInvalid();
+        return;
+      }
       const json = await res.json();
       if (res.ok) {
         setComplaints(json.data || []);
@@ -173,6 +178,10 @@ export function CitizenDashboardClient({
       });
       if (sSearch.trim()) p.set('q', sSearch.trim());
       const res = await fetch(`/api/citizen/submissions?${p.toString()}`);
+      if (res.status === 401) {
+        notifyCitizenSessionInvalid();
+        return;
+      }
       const json = await res.json();
       if (res.ok) {
         setSubmissions(json.data || []);
@@ -219,6 +228,10 @@ export function CitizenDashboardClient({
       if (photoFile) fd.append('photo', photoFile);
 
       const res = await fetch('/api/complaints', { method: 'POST', body: fd });
+      if (res.status === 401) {
+        notifyCitizenSessionInvalid();
+        return;
+      }
       const json = await res.json();
       if (!res.ok) {
         showToast('error', json.error || 'Gagal mengirim pengaduan.');
@@ -254,6 +267,10 @@ export function CitizenDashboardClient({
           alamat: pAlamat,
         }),
       });
+      if (res.status === 401) {
+        notifyCitizenSessionInvalid();
+        return;
+      }
       const json = await res.json();
       if (!res.ok) return showToast('error', json.error);
       setUser(json.user);
@@ -277,6 +294,10 @@ export function CitizenDashboardClient({
           newPassword: newPass,
         }),
       });
+      if (res.status === 401) {
+        notifyCitizenSessionInvalid();
+        return;
+      }
       const json = await res.json();
       if (!res.ok) return showToast('error', json.error);
       setCurPass('');

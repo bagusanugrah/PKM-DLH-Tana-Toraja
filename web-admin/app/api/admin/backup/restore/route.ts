@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdminApi } from '../../../../../lib/auth';
+import { clearSessionCookie, requireAdminApi } from '../../../../../lib/auth';
 import {
   RESTORE_CONFIRM_PHRASE,
   executeRestoreFromArchive,
@@ -76,11 +76,14 @@ export async function POST(request: NextRequest) {
 
   try {
     await executeRestoreFromArchive(guard.supabase, verification.archive);
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
-      message: 'Seluruh data dan berkas dari file backup berhasil dipulihkan.',
+      loggedOut: true,
+      message: 'Seluruh data dan berkas dari file backup berhasil dipulihkan. Semua sesi akun telah dikeluarkan.',
       summary,
     });
+    clearSessionCookie(response);
+    return response;
   } catch (err) {
     console.error('Restore backup gagal:', err);
     return NextResponse.json(

@@ -51,15 +51,13 @@ export async function POST(request: NextRequest) {
 
     const response = NextResponse.json({
       success: true,
-      loggedOut: resetAdminAccount,
+      loggedOut: true,
       message: resetAdminAccount
-        ? 'Seluruh data & akun admin berhasil direset ke kondisi default awal.'
-        : 'Seluruh data operasional berhasil dihapus dan dikembalikan ke data default awal.',
+        ? 'Seluruh data & akun admin berhasil direset ke kondisi default awal. Semua sesi akun telah dikeluarkan.'
+        : 'Seluruh data operasional berhasil dihapus dan dikembalikan ke default awal. Semua sesi akun telah dikeluarkan.',
     });
 
-    if (resetAdminAccount) {
-      clearSessionCookie(response);
-    }
+    clearSessionCookie(response);
     return response;
   } catch (err) {
     console.error('Reset database gagal:', err);

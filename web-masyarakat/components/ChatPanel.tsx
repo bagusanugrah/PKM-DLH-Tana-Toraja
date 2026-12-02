@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Send, Loader2, RefreshCw, MessageCircle } from 'lucide-react';
+import { notifyCitizenSessionInvalid } from '../lib/citizen-session-client';
 
 interface ChatMessage {
   id: string;
@@ -35,6 +36,10 @@ export function ChatPanel({
       const res = await fetch(
         `/api/citizen/chat?contextType=${encodeURIComponent(contextType)}&refId=${encodeURIComponent(refId)}`
       );
+      if (res.status === 401) {
+        notifyCitizenSessionInvalid();
+        return;
+      }
       const json = await res.json();
       if (res.ok) {
         setMessages(json.data || []);
@@ -73,6 +78,10 @@ export function ChatPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contextType, refId, message: trimmed }),
       });
+      if (res.status === 401) {
+        notifyCitizenSessionInvalid();
+        return;
+      }
       const json = await res.json();
       if (!res.ok) {
         setError(json.error || 'Gagal mengirim pesan.');

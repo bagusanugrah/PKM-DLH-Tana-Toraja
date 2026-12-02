@@ -19,6 +19,7 @@ import {
 import { Pagination } from '../../../components/Pagination';
 import { BulkDeleteBar } from '../../../components/BulkDeleteBar';
 import { DeleteConfirmModal, type DeleteTargetItem } from '../../../components/DeleteConfirmModal';
+import { RefreshButton } from '../../../components/RefreshButton';
 
 interface CitizenRow {
   id: string;
@@ -58,6 +59,7 @@ export default function AkunWargaAdminPage() {
   const [limit, setLimit] = useState(10);
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
 
   // Detail modal
@@ -76,23 +78,33 @@ export default function AkunWargaAdminPage() {
     setTimeout(() => setToast(null), 4000);
   };
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (silent = false) => {
+    if (silent) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     try {
       const p = new URLSearchParams({
         page: String(page),
         limit: String(limit),
       });
       if (search.trim()) p.set('q', search.trim());
-      const res = await fetch(`/api/admin/citizens?${p.toString()}`);
+      const res = await fetch(`/api/admin/citizens?${p.toString()}`, {
+        cache: 'no-store',
+      });
       const json = await res.json();
       if (res.ok) {
         setItems(json.data || []);
         setTotal(json.total || 0);
-        setSelectedIds([]);
+        if (!silent) setSelectedIds([]);
       }
     } finally {
-      setLoading(false);
+      if (silent) {
+        setRefreshing(false);
+      } else {
+        setLoading(false);
+      }
     }
   };
 
@@ -213,9 +225,12 @@ export default function AkunWargaAdminPage() {
             Lihat profil lengkap dan aktivitas warga yang telah terverifikasi OTP (password pengguna tetap dirahasiakan sistem).
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-800 shadow-sm w-fit">
-          <Users className="w-4 h-4 text-brand" />
-          <span>Total Terdaftar: {total} Akun</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-gray-800 shadow-sm min-h-11">
+            <Users className="w-4 h-4 text-brand" />
+            <span>Total Terdaftar: {total} Akun</span>
+          </div>
+          <RefreshButton refreshing={refreshing} onClick={() => void loadData(true)} />
         </div>
       </div>
 

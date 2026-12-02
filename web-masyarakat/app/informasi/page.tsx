@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     'Jadwal angkut sampah per kecamatan serta peta TPS, TPS3R, dan bank sampah di Kabupaten Tana Toraja.',
 };
 
-export const revalidate = 30;
+export const dynamic = 'force-dynamic';
 
 export default async function InformasiPage() {
   const [schedulesRes, locationsRes] = await Promise.all([

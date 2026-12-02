@@ -3,7 +3,7 @@ import { FileCheck, PhoneCall } from 'lucide-react';
 import { ServiceAccordion } from '../../components/Accordion';
 import { getServices, getSiteBundle } from '../../lib/api';
 
-export const revalidate = 30;
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Layanan',

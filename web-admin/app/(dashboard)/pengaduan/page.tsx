@@ -19,6 +19,7 @@ import { Pagination } from '../../../components/Pagination';
 import { AdminChatPanel } from '../../../components/AdminChatPanel';
 import { DeleteConfirmModal, type DeleteTargetItem } from '../../../components/DeleteConfirmModal';
 import { BulkDeleteBar } from '../../../components/BulkDeleteBar';
+import { RefreshButton } from '../../../components/RefreshButton';
 
 interface ComplaintRow {
   id: string;
@@ -49,6 +50,7 @@ export default function PengaduanAdminPage() {
   const [limit, setLimit] = useState(10);
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [statusFilter, setStatusFilter] = useState('Semua');
   const [sourceFilter, setSourceFilter] = useState('Semua');
   const [search, setSearch] = useState('');
@@ -68,8 +70,12 @@ export default function PengaduanAdminPage() {
     setTimeout(() => setToast(null), 4000);
   };
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (silent = false) => {
+    if (silent) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     try {
       const params = new URLSearchParams({
         page: String(page),
@@ -78,15 +84,21 @@ export default function PengaduanAdminPage() {
       if (statusFilter !== 'Semua') params.set('status', statusFilter);
       if (sourceFilter !== 'Semua') params.set('source', sourceFilter);
       if (search.trim()) params.set('q', search.trim());
-      const res = await fetch(`/api/admin/complaints?${params.toString()}`);
+      const res = await fetch(`/api/admin/complaints?${params.toString()}`, {
+        cache: 'no-store',
+      });
       const json = await res.json();
       if (res.ok) {
         setItems(json.data || []);
         setTotal(json.total || 0);
-        setSelectedIds([]);
+        if (!silent) setSelectedIds([]);
       }
     } finally {
-      setLoading(false);
+      if (silent) {
+        setRefreshing(false);
+      } else {
+        setLoading(false);
+      }
     }
   };
 
@@ -312,15 +324,18 @@ export default function PengaduanAdminPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={exportCsv}
-          disabled={items.length === 0}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-800 text-sm font-semibold min-h-11 shadow-sm w-fit"
-        >
-          <Download className="w-4 h-4 text-brand" />
-          <span>Export CSV (Halaman Ini)</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <RefreshButton refreshing={refreshing} onClick={() => void loadData(true)} />
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={items.length === 0}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-800 text-sm font-semibold min-h-11 shadow-sm w-fit"
+          >
+            <Download className="w-4 h-4 text-brand" />
+            <span>Export CSV (Halaman Ini)</span>
+          </button>
+        </div>
       </div>
 
       {toast && (

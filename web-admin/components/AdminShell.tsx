@@ -78,13 +78,11 @@ export function AdminShell({ admin, children }: AdminShellProps) {
       }
     };
 
-    const timer = setInterval(verifyAdminSession, 10000);
     window.addEventListener('focus', verifyAdminSession);
     document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       cancelled = true;
-      clearInterval(timer);
       window.removeEventListener('focus', verifyAdminSession);
       document.removeEventListener('visibilitychange', onVisibility);
     };

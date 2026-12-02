@@ -6,6 +6,8 @@ import { getSiteBundle } from '../lib/api';
 import { getSessionCitizen } from '../lib/citizen-auth';
 import { getPublicSiteUrl } from '../lib/site-url';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   metadataBase: new URL(getPublicSiteUrl()),
   title: {

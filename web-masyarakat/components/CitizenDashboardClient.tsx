@@ -19,6 +19,7 @@ import {
   X,
   Search,
   FileEdit,
+  RefreshCw,
 } from 'lucide-react';
 import type { CitizenUserSession } from '../lib/citizen-auth';
 import type { ExtendedLayanan } from '../lib/services';
@@ -96,6 +97,7 @@ export function CitizenDashboardClient({
   const [cStatus, setCStatus] = useState('Semua');
   const [cSearch, setCSearch] = useState('');
   const [cLoading, setCLoading] = useState(true);
+  const [cRefreshing, setCRefreshing] = useState(false);
   const [openChatComplaintId, setOpenChatComplaintId] = useState<string | null>(null);
 
   // New complaint inside dashboard
@@ -117,6 +119,7 @@ export function CitizenDashboardClient({
   const [sStatus, setSStatus] = useState('Semua');
   const [sSearch, setSSearch] = useState('');
   const [sLoading, setSLoading] = useState(true);
+  const [sRefreshing, setSRefreshing] = useState(false);
   const [openChatSubmissionId, setOpenChatSubmissionId] = useState<string | null>(null);
 
   // Active wizard (new or revise)
@@ -144,8 +147,12 @@ export function CitizenDashboardClient({
     setTimeout(() => setToast(null), 4500);
   };
 
-  const loadComplaints = async () => {
-    setCLoading(true);
+  const loadComplaints = async (silent = false) => {
+    if (silent) {
+      setCRefreshing(true);
+    } else {
+      setCLoading(true);
+    }
     try {
       const p = new URLSearchParams({
         page: String(cPage),
@@ -153,7 +160,9 @@ export function CitizenDashboardClient({
         status: cStatus,
       });
       if (cSearch.trim()) p.set('q', cSearch.trim());
-      const res = await fetch(`/api/citizen/complaints?${p.toString()}`);
+      const res = await fetch(`/api/citizen/complaints?${p.toString()}`, {
+        cache: 'no-store',
+      });
       if (res.status === 401) {
         notifyCitizenSessionInvalid();
         return;
@@ -164,12 +173,20 @@ export function CitizenDashboardClient({
         setCTotal(json.total || 0);
       }
     } finally {
-      setCLoading(false);
+      if (silent) {
+        setCRefreshing(false);
+      } else {
+        setCLoading(false);
+      }
     }
   };
 
-  const loadSubmissions = async () => {
-    setSLoading(true);
+  const loadSubmissions = async (silent = false) => {
+    if (silent) {
+      setSRefreshing(true);
+    } else {
+      setSLoading(true);
+    }
     try {
       const p = new URLSearchParams({
         page: String(sPage),
@@ -177,7 +194,9 @@ export function CitizenDashboardClient({
         status: sStatus,
       });
       if (sSearch.trim()) p.set('q', sSearch.trim());
-      const res = await fetch(`/api/citizen/submissions?${p.toString()}`);
+      const res = await fetch(`/api/citizen/submissions?${p.toString()}`, {
+        cache: 'no-store',
+      });
       if (res.status === 401) {
         notifyCitizenSessionInvalid();
         return;
@@ -188,7 +207,11 @@ export function CitizenDashboardClient({
         setSTotal(json.total || 0);
       }
     } finally {
-      setSLoading(false);
+      if (silent) {
+        setSRefreshing(false);
+      } else {
+        setSLoading(false);
+      }
     }
   };
 
@@ -436,14 +459,25 @@ export function CitizenDashboardClient({
                   Pantau progres laporan Anda dan gunakan fitur <strong>Chat Admin</strong> jika ada pertanyaan.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowNewComplaint(!showNewComplaint)}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-brand hover:bg-brand-light text-white text-sm font-bold min-h-11 w-fit shadow-sm"
-              >
-                {showNewComplaint ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                <span>{showNewComplaint ? 'Tutup Form' : 'Buat Pengaduan Baru'}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void loadComplaints(true)}
+                  disabled={cRefreshing}
+                  className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-60 text-gray-800 text-sm font-semibold min-h-11 shadow-sm"
+                >
+                  <RefreshCw className={`w-4 h-4 text-brand ${cRefreshing ? 'animate-spin' : ''}`} />
+                  <span>{cRefreshing ? 'Memperbarui...' : 'Segarkan Data'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowNewComplaint(!showNewComplaint)}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-brand hover:bg-brand-light text-white text-sm font-bold min-h-11 w-fit shadow-sm"
+                >
+                  {showNewComplaint ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                  <span>{showNewComplaint ? 'Tutup Form' : 'Buat Pengaduan Baru'}</span>
+                </button>
+              </div>
             </div>
 
             {showNewComplaint && (
@@ -752,9 +786,20 @@ export function CitizenDashboardClient({
 
                 {/* Riwayat Pengajuan Layanan */}
                 <div className="space-y-4 pt-4 border-t border-gray-200">
-                  <h2 className="text-xl font-bold text-gray-900">
-                    Riwayat Pengajuan Layanan Saya
-                  </h2>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <h2 className="text-xl font-bold text-gray-900">
+                      Riwayat Pengajuan Layanan Saya
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => void loadSubmissions(true)}
+                      disabled={sRefreshing}
+                      className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-60 text-gray-800 text-xs sm:text-sm font-semibold min-h-10 shadow-sm w-fit"
+                    >
+                      <RefreshCw className={`w-4 h-4 text-brand ${sRefreshing ? 'animate-spin' : ''}`} />
+                      <span>{sRefreshing ? 'Memperbarui...' : 'Segarkan Data'}</span>
+                    </button>
+                  </div>
 
                   <div className="p-4 bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col md:flex-row gap-3">
                     <div className="flex flex-wrap gap-1.5">

@@ -34,7 +34,8 @@ export function ChatPanel({
     if (!silent) setLoading(true);
     try {
       const res = await fetch(
-        `/api/citizen/chat?contextType=${encodeURIComponent(contextType)}&refId=${encodeURIComponent(refId)}`
+        `/api/citizen/chat?contextType=${encodeURIComponent(contextType)}&refId=${encodeURIComponent(refId)}`,
+        { cache: 'no-store' }
       );
       if (res.status === 401) {
         notifyCitizenSessionInvalid();

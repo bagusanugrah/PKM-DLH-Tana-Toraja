@@ -4,7 +4,7 @@ import { ComplaintTracker } from '../../components/ComplaintTracker';
 import { FAQAccordion } from '../../components/Accordion';
 import { getSiteBundle, getFaqs } from '../../lib/api';
 
-export const revalidate = 30;
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Pengaduan Lingkungan',

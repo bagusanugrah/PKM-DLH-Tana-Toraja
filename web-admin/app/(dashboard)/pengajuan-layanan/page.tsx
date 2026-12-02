@@ -17,6 +17,7 @@ import { Pagination } from '../../../components/Pagination';
 import { AdminChatPanel } from '../../../components/AdminChatPanel';
 import { DeleteConfirmModal, type DeleteTargetItem } from '../../../components/DeleteConfirmModal';
 import { BulkDeleteBar } from '../../../components/BulkDeleteBar';
+import { RefreshButton } from '../../../components/RefreshButton';
 import type { ServiceStepConfig } from '../../../lib/service-types';
 
 interface SubmissionRow {
@@ -55,6 +56,7 @@ export default function PengajuanLayananAdminPage() {
   const [limit, setLimit] = useState(10);
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [statusFilter, setStatusFilter] = useState('Semua');
   const [search, setSearch] = useState('');
 
@@ -76,8 +78,12 @@ export default function PengajuanLayananAdminPage() {
     setTimeout(() => setToast(null), 4000);
   };
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (silent = false) => {
+    if (silent) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     try {
       const p = new URLSearchParams({
         page: String(page),
@@ -85,15 +91,21 @@ export default function PengajuanLayananAdminPage() {
       });
       if (statusFilter !== 'Semua') p.set('status', statusFilter);
       if (search.trim()) p.set('q', search.trim());
-      const res = await fetch(`/api/admin/submissions?${p.toString()}`);
+      const res = await fetch(`/api/admin/submissions?${p.toString()}`, {
+        cache: 'no-store',
+      });
       const json = await res.json();
       if (res.ok) {
         setItems(json.data || []);
         setTotal(json.total || 0);
-        setSelectedIds([]);
+        if (!silent) setSelectedIds([]);
       }
     } finally {
-      setLoading(false);
+      if (silent) {
+        setRefreshing(false);
+      } else {
+        setLoading(false);
+      }
     }
   };
 
@@ -272,13 +284,16 @@ export default function PengajuanLayananAdminPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-gray-900">
-          Pengajuan Layanan Online Masyarakat
-        </h1>
-        <p className="text-sm text-gray-600 mt-1">
-          Periksa data &amp; berkas pendaftar, setujui pengajuan, unggah surat hasil, chat dengan warga, atau hapus pengajuan yang <strong>Ditolak</strong>.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-gray-900">
+            Pengajuan Layanan Online Masyarakat
+          </h1>
+          <p className="text-sm text-gray-600 mt-1">
+            Periksa data &amp; berkas pendaftar, setujui pengajuan, unggah surat hasil, chat dengan warga, atau hapus pengajuan yang <strong>Ditolak</strong>.
+          </p>
+        </div>
+        <RefreshButton refreshing={refreshing} onClick={() => void loadData(true)} />
       </div>
 
       {toast && (

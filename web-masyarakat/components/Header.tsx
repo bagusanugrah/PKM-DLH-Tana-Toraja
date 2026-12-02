@@ -77,14 +77,12 @@ export function Header({
     };
 
     void verifySession();
-    const timer = setInterval(verifySession, 10000);
     window.addEventListener('focus', verifySession);
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener(CITIZEN_SESSION_INVALID_EVENT, handleInvalidEvent);
 
     return () => {
       cancelled = true;
-      clearInterval(timer);
       window.removeEventListener('focus', verifySession);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener(CITIZEN_SESSION_INVALID_EVENT, handleInvalidEvent);

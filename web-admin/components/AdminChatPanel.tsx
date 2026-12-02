@@ -33,7 +33,8 @@ export function AdminChatPanel({
     if (!silent) setLoading(true);
     try {
       const res = await fetch(
-        `/api/admin/chat?contextType=${encodeURIComponent(contextType)}&refId=${encodeURIComponent(refId)}`
+        `/api/admin/chat?contextType=${encodeURIComponent(contextType)}&refId=${encodeURIComponent(refId)}`,
+        { cache: 'no-store' }
       );
       const json = await res.json();
       if (res.ok) {

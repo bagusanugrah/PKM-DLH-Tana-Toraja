@@ -4,7 +4,7 @@ import { Target, Compass, Award, MapPin, Clock, Phone, Mail, ExternalLink, Users
 import { getSiteBundle } from '../../lib/api';
 import { OfficeMap } from '../../components/OfficeMap';
 
-export const revalidate = 30;
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Profil',

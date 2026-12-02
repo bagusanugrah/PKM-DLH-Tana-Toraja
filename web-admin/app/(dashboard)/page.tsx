@@ -15,6 +15,7 @@ import {
   ArrowRight,
   Loader2,
 } from 'lucide-react';
+import { RefreshButton } from '../../components/RefreshButton';
 
 interface DashboardData {
   stats: {
@@ -53,17 +54,34 @@ interface DashboardData {
 export default function DashboardHomePage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const loadDashboard = async (silent = false) => {
+    if (silent) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
+    try {
+      const res = await fetch('/api/admin/dashboard', { cache: 'no-store' });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Gagal memuat dashboard');
+      setData(json);
+      setError(null);
+    } catch (err) {
+      if (!silent) setError(err instanceof Error ? err.message : 'Gagal memuat dashboard');
+    } finally {
+      if (silent) {
+        setRefreshing(false);
+      } else {
+        setLoading(false);
+      }
+    }
+  };
+
   useEffect(() => {
-    fetch('/api/admin/dashboard')
-      .then(async (res) => {
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error || 'Gagal memuat dashboard');
-        setData(json);
-      })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+    void loadDashboard(false);
   }, []);
 
   if (loading) {
@@ -88,13 +106,16 @@ export default function DashboardHomePage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
-          Ringkasan Operasional DLH
-        </h1>
-        <p className="text-sm text-gray-600 mt-1">
-          Pantau pengaduan warga, pengajuan layanan online, jadwal angkut, peta TPS, pengumuman, dan layanan publik secara terpusat.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
+            Ringkasan Operasional DLH
+          </h1>
+          <p className="text-sm text-gray-600 mt-1">
+            Pantau pengaduan warga, pengajuan layanan online, jadwal angkut, peta TPS, pengumuman, dan layanan publik secara terpusat.
+          </p>
+        </div>
+        <RefreshButton refreshing={refreshing} onClick={() => void loadDashboard(true)} />
       </div>
 
       {/* KPI Cards Pengaduan */}

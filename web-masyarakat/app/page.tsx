@@ -9,7 +9,7 @@ import { Steps } from '../components/Steps';
 import { FAQAccordion } from '../components/Accordion';
 import { getSchedules, getLocations, getAnnouncements, getFaqs } from '../lib/api';
 
-export const revalidate = 30; // ISR 30 seconds
+export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
   const [schedulesRes, locationsRes, announcementsRes, homeFaqs] = await Promise.all([

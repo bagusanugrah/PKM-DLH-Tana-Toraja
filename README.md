@@ -1,6 +1,6 @@
-# Sistem Informasi & Pengaduan DLH Kabupaten Tana Toraja
+# Sistem Informasi, Layanan Publik & Pengaduan DLH Kabupaten Tana Toraja
 
-Sistem web terpadu untuk **Dinas Lingkungan Hidup (DLH) Kabupaten Tana Toraja** tanpa ketergantungan formulir pihak ketiga (seperti Google Form/Google Sheets). Seluruh data tersimpan di **Supabase** dan notifikasi/keamanan email menggunakan **Gmail SMTP**.
+Sistem web terpadu untuk **Dinas Lingkungan Hidup (DLH) Kabupaten Tana Toraja** tanpa ketergantungan formulir pihak ketiga (seperti Google Form, Google Sheets, maupun Google My Maps). Seluruh data, berkas, dan logika bisnis berjalan di **Next.js App Router + Supabase (PostgreSQL, RLS & Storage)** serta autentikasi & notifikasi email melalui **Gmail SMTP (Nodemailer)**.
 
 ---
 
@@ -9,41 +9,82 @@ Sistem web terpadu untuk **Dinas Lingkungan Hidup (DLH) Kabupaten Tana Toraja** 
 ```
 PKM-DLH-Tana-Toraja/
 ├── supabase/
-│   └── schema.sql        # Skema tabel, RLS, Storage bucket foto, dan data seed awal
-├── web-masyarakat/       # Project Vercel #1 — Portal Publik Warga (Port 3000)
+│   └── schema.sql        # Skema 15 tabel PostgreSQL, index, RLS, 3 Storage bucket, & data seed awal
+├── web-masyarakat/       # Project Vercel #1 — Portal Publik & Dashboard Warga (Port 3000)
 └── web-admin/            # Project Vercel #2 — Dashboard Admin Dinas (Port 3001)
 ```
 
-### Fitur Utama Web Masyarakat (`web-masyarakat`)
-- **Beranda & Edukasi:** Banner responsif, statistik cakupan wilayah, 4 kartu cepat, pengumuman terkini dari Supabase, panduan pemilahan sampah (Organik, Anorganik, B3), cek jenis sampah interaktif, tips 3R, 3 langkah melapor, dan FAQ.
-- **Profil & Layanan:** Visi, misi, tugas pokok, pejabat struktural, bagan struktur, peta kantor (OpenStreetMap/Leaflet), katalog layanan publik + unduh formulir PDF, dan halaman Kebijakan Privasi (UU No. 27 Tahun 2022 PDP).
-- **Informasi Persampahan:** Tabel jadwal angkut sampah per kecamatan dengan penanda otomatis *"Hari Ini"* (WITA), filter kecamatan, pencarian, bagikan ke WhatsApp, mode cetak rapi, peta interaktif **Leaflet** titik TPS/TPS3R/Bank Sampah langsung dari Supabase, serta daftar lokasi dengan tombol Petunjuk Arah.
-- **Pengaduan Native & Lacak Status:** Formulir pengaduan langsung (tanpa login Google) lengkap dengan **upload foto bukti** ke Supabase Storage, nomor registrasi otomatis (`DLH-YYYYMMDD-XXXX`), notifikasi email otomatis ke email admin aktif via Gmail SMTP, serta fitur **Lacak Status Pengaduan** tanpa membocorkan identitas pelapor.
+---
 
-### Fitur Utama Web Admin (`web-admin`)
-- **Autentikasi Supabase + Keamanan Email:**
-  - Login dengan akun default hasil seed (`admin@dlh-toraja.local` / `AdminDLH2026!`).
-  - **Ganti Email Admin di Dashboard wajib verifikasi OTP 6 digit** via Gmail SMTP (jika OTP salah, kadaluarsa, atau gagal terkirim, email admin tidak berubah).
-  - **Lupa Password & Reset Password** via tautan email Gmail SMTP (berlaku 30 menit).
-  - **Uji Koneksi Gmail SMTP** langsung dari halaman Pengaturan Akun.
-- **Dashboard & Manajemen Data:**
-  - Ringkasan statistik pengaduan & kategori masalah.
-  - Manajemen pengaduan (filter status, lihat foto bukti, perbarui status/petugas/catatan tindak lanjut, export CSV).
-  - CRUD Jadwal Angkut, CRUD Lokasi TPS/TPS3R/Bank Sampah (dengan peta klik pilih koordinat), CRUD Pengumuman, CRUD Layanan Publik, dan Pengaturan Profil/Kontak Dinas.
+## 2. Fitur Utama Web Masyarakat (`web-masyarakat`)
+
+### A. Portal Publik Warga (Tanpa Perlu Akun)
+- **Beranda & Edukasi:** Banner responsif, ringkasan statistik cakupan wilayah, 4 kartu aksi cepat, pengumuman aktif dinas, panduan pemilahan sampah (Organik, Anorganik, B3), Cek Jenis Sampah interaktif, Tips 3R, 3 langkah melapor, dan **FAQ Dinamis** dari Supabase (dengan catatan cek kotak masuk/spam pada halaman OTP & reset password).
+- **Profil Dinas & Kebijakan Privasi:** Visi, misi, tugas pokok, daftar pejabat struktural, kontak & toggle tombol WhatsApp mengambang yang dikontrol dinas, peta kantor interaktif (OpenStreetMap/Leaflet), serta Kebijakan Privasi sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (`/privasi`).
+- **Katalog Layanan Publik (`/layanan`):**
+  - Menampilkan layanan mode **Info Statis** maupun **Layanan Online Full-Custom** (`Tersedia Online`).
+  - Mendukung **multi-berkas formulir unduhan** (0 file untuk layanan murni online, atau 1 maupun lebih file formulir/dokumen pendukung).
+- **Informasi Persampahan (`/informasi`):**
+  - Tabel jadwal angkut sampah per kecamatan dengan penanda otomatis *"Hari Ini"* (WITA), filter kecamatan, pencarian wilayah, tombol Bagikan ke WhatsApp, dan mode Cetak jadwal.
+  - Peta interaktif **Leaflet** titik TPS, TPS3R, dan Bank Sampah dari Supabase + daftar lokasi dengan tombol Petunjuk Arah.
+- **Pengaduan Cepat & Lacak Status (`/pengaduan`):**
+  - Formulir pengaduan langsung tanpa login, pemilih titik koordinat peta interaktif dengan pembatas geografis wilayah Kabupaten Tana Toraja (*geofencing*), serta upload foto bukti ke Supabase Storage (`complaint-photos`).
+  - Nomor registrasi otomatis (`DLH-YYYYMMDD-XXXX`), notifikasi email masuk ke admin aktif via Gmail SMTP, serta fitur **Lacak Status Pengaduan** publik.
+
+### B. Akun Warga & Dashboard Warga (`/daftar`, `/masuk`, `/dashboard`)
+- **Pendaftaran Aman Berbasis OTP Email:** Akun warga hanya terbuat di database setelah kode OTP 6 digit yang dikirim via Gmail SMTP berhasil diverifikasi (berlaku 10 menit, maks. 5 percobaan). Dilengkapi fitur Lupa Password & Reset Password dengan deteksi origin domain otomatis.
+- **Dashboard Akun Warga (`/dashboard`):**
+  - Kirim & pantau seluruh riwayat pengaduan akun (ditandai sebagai sumber `Akun Warga`) lengkap dengan paginasi, filter status, dan pencarian.
+  - **Chat langsung 2 arah** dengan admin dinas pada setiap pengaduan maupun pengajuan layanan.
+  - **Pengajuan Layanan Online Custom (`LYN-YYYYMMDD-XXXX`):** Alur bertahap dinamis (Tahap Info, Formulir Custom dengan teks/angka/tanggal/pilihan/upload berkas ke `service-attachments`, dan Status Penerbitan), revisi pengajuan apabila berstatus *Perlu Perbaikan*, serta unduh surat/dokumen hasil resmi (`service-results`).
+  - **Auto-Logout Keamanan Sesi:** Secara otomatis memantau validitas sesi (`/api/citizen/me` & respons `401`) sehingga jika akun dihapus admin atau sistem direset/direstore, cookie langsung dibersihkan dan browser diarahkan keluar ke `/masuk`.
 
 ---
 
-## 2. Langkah Setup Supabase
+## 3. Fitur Utama Web Admin (`web-admin`)
+
+### A. Autentikasi, Keamanan Akun & Sesi
+- Login dengan cookie bertanda tangan `HMAC-SHA256` + hash password `scrypt`.
+- **Ganti Email Admin Wajib OTP 6 Digit** via Gmail SMTP (jika OTP salah/kedaluwarsa/gagal terkirim, email tidak berubah).
+- **Lupa & Reset Password Admin** via Gmail SMTP dengan deteksi domain origin otomatis (tanpa perlu konfigurasi manual URL Vercel).
+- **Uji Koneksi Gmail SMTP** langsung dari halaman **Akun, Email OTP & SMTP** (`/akun`).
+- **Auto-Logout Sesi Invalid:** Watcher `/api/auth/me` di `AdminShell` otomatis mengeluarkan admin ke `/login` apabila sesi diinvalidasi (misalnya saat Reset atau Restore).
+
+### B. Manajemen Operasional, Layanan & Konten Publik
+- **Ringkasan Dashboard (`/`):** Statistik jumlah pengaduan, kategori masalah, dan laporan terbaru.
+- **Pengaduan Warga (`/pengaduan`):** Filter status & sumber (`Akun Warga` vs `Via Web`), lihat foto & titik koordinat lokasi, ubah status/petugas/catatan tindak lanjut, chat langsung dengan pelapor berakun, export CSV per halaman, serta hapus satuan atau **ceklis hapus kolektif berkonfirmasi** (khusus status `Selesai` / `Ditolak`).
+- **Pengajuan Layanan (`/pengajuan-layanan`):** Periksa isian & berkas pemohon, ubah status pengajuan maupun per tahap, chat langsung dengan pemohon, unggah surat/dokumen hasil resmi (`service-results`), serta hapus satuan atau **ceklis hapus kolektif berkonfirmasi** (khusus status `Ditolak`).
+- **Manajemen Layanan Publik (`/layanan`):**
+  - Pilih mode **Info Statis** atau **Layanan Online (Full Custom)** dengan perancang tahap & field custom (`OnlineServiceBuilder`).
+  - **Upload Multi-Berkas Formulir Unduhan (Opsional):** Unggah 0, 1, atau banyak file sekaligus (PDF, Word `.doc/.docx`, Excel `.xls/.xlsx`, gambar, maks. 10 MB/file) ke Supabase Storage `service-attachments/templates/` beserta pengaturan label tombol unduh.
+- **Akun Warga Terdaftar (`/akun-warga`):**
+  - Lihat daftar terpaginasi, pencarian, dan detail profil lengkap tiap warga beserta riwayat pengaduan & pengajuan layanannya (tanpa pernah mengekspos password/hash).
+  - Hapus satuan maupun **ceklis hapus kolektif berkonfirmasi** yang otomatis membersihkan seluruh data terkait (pengaduan, pengajuan layanan, chat, token OTP/reset, serta semua file di `complaint-photos`, `service-attachments`, dan `service-results`) sekaligus me-logout warga jika sedang aktif login.
+- **Manajemen FAQ Warga (`/faq`):** CRUD FAQ lengkap, kategori bawaan (`Pengaduan`, `Sampah`, `Layanan`, `Umum`) atau custom, pengatur urutan tampil, toggle cepat tampil di Beranda & status aktif.
+- **Manajemen Jadwal, Lokasi & Pengumuman (`/jadwal`, `/lokasi`, `/pengumuman`):** CRUD jadwal angkut, titik TPS/TPS3R/Bank Sampah dengan peta klik koordinat, serta pengumuman dinas.
+- **Profil & Kontak Dinas (`/profil-dinas`):** Edit visi, misi, tugas pokok, pejabat struktural, kontak resmi, nomor WhatsApp, serta toggle aktif/nonaktif tombol WhatsApp mengambang.
+
+### C. Backup `.zip` Bertanda Tangan, Restore Ketat & Reset Sistem (`/backup-reset`)
+- **Backup `.zip` Penuh:** Mengekspor seluruh 10 tabel operasional (`site_settings`, `schedules`, `locations`, `services`, `announcements`, `faqs`, `citizen_users`, `complaints`, `service_submissions`, `chat_messages`) dan seluruh file di 3 bucket Storage ke dalam satu arsip `.zip` berisi `data.json`, `manifest.json` (checksum SHA-256 tiap komponen & `projectRef`), dan `SIGNATURE.sig` (`HMAC-SHA256`).
+- **Restore Ketat 2 Tahap:** Memeriksa magic bytes ZIP, struktur entri, kecocokan `projectRef` Supabase, tanda tangan digital `SIGNATURE.sig`, checksum SHA-256 semua data & lampiran, serta validasi skema baris sebelum menampilkan pratinjau terverifikasi. File non-ZIP, ZIP sembarangan, backup proyek lain, atau file yang dimodifikasi/direkayasa manual langsung ditolak. Eksekusi wajib ketik `RESTORE BACKUP`.
+- **Reset ke Data Default:**
+  - Wajib melalui modal konfirmasi, centang pernyataan, dan ketik `RESET DATA DEFAULT`.
+  - **Backup Otomatis Pra-Reset:** Sistem wajib membuat dan mengunduh file backup `.zip` terlebih dahulu serta memvalidasi `X-Backup-Token` bertanda tangan di server sebelum menghapus data baru apa pun.
+  - Memulihkan data seed bawaan dan merotasi seluruh UUID akun sehingga **semua akun (warga & admin) yang sedang login otomatis ter-logout**.
+
+---
+
+## 4. Langkah Setup Supabase
 
 1. Buat proyek baru di [Supabase](https://supabase.com).
-2. Buka **SQL Editor** di Supabase Dashboard, lalu jalankan seluruh isi file [`supabase/schema.sql`](./supabase/schema.sql).
+2. Buka **SQL Editor** di Supabase Dashboard, lalu jalankan seluruh isi file [`supabase/schema.sql`](./supabase/schema.sql) *(skrip bersifat idempoten, aman dijalankan ulang setelah pembaruan skema seperti tabel `faqs` atau kolom `formulir_files`)*.
 3. Ambil kredensial di **Project Settings -> API**:
    - `Project URL` -> `NEXT_PUBLIC_SUPABASE_URL`
    - `service_role` key -> `SUPABASE_SERVICE_ROLE_KEY`
 
 ---
 
-## 3. Langkah Setup Gmail SMTP (Untuk Notifikasi, OTP & Lupa Password)
+## 5. Langkah Setup Gmail SMTP (OTP, Notifikasi & Reset Password)
 
 1. Gunakan akun Gmail khusus dinas/pengelola yang sudah mengaktifkan **2-Step Verification**.
 2. Buka **Google Account -> Security -> App Passwords**, buat App Password baru (16 karakter).
@@ -59,12 +100,12 @@ PKM-DLH-Tana-Toraja/
 
 ---
 
-## 4. Menjalankan Secara Lokal
+## 6. Menjalankan Secara Lokal
 
 ### Web Masyarakat (Port 3000)
 ```bash
 cd web-masyarakat
-cp .env.example .env   # isi kredensial Supabase & Gmail SMTP
+cp .env.example .env   # isi kredensial Supabase, CITIZEN_SESSION_SECRET, & Gmail SMTP
 npm install
 npm run dev
 ```
@@ -72,32 +113,33 @@ npm run dev
 ### Web Admin (Port 3001)
 ```bash
 cd web-admin
-cp .env.example .env   # isi kredensial Supabase, ADMIN_SESSION_SECRET & Gmail SMTP
+cp .env.example .env   # isi kredensial Supabase, ADMIN_SESSION_SECRET, & Gmail SMTP
 npm install
 npm run dev
 ```
 
 ---
 
-## 5. Cara Deploy ke 2 Project Vercel Berbeda
+## 7. Cara Deploy ke 2 Project Vercel Berbeda
 
 1. **Project Vercel 1 (Web Masyarakat):**
    - Hubungkan repo GitHub ini ke Vercel.
    - Atur **Root Directory** = `web-masyarakat`.
-   - Isi semua Environment Variables sesuai `web-masyarakat/.env.example`.
+   - Isi semua Environment Variables sesuai [`web-masyarakat/.env.example`](./web-masyarakat/.env.example) (`NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CITIZEN_SESSION_SECRET`, dan variabel `SMTP_*`).
 2. **Project Vercel 2 (Web Admin):**
    - Buat project baru di Vercel dari repo GitHub yang sama.
    - Atur **Root Directory** = `web-admin`.
-   - Isi semua Environment Variables sesuai `web-admin/.env.example` (pastikan `NEXT_PUBLIC_ADMIN_URL` diisi URL Vercel admin Anda agar link reset password mengarah ke domain yang benar).
+   - Isi semua Environment Variables sesuai [`web-admin/.env.example`](./web-admin/.env.example) (`NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_SESSION_SECRET`, dan variabel `SMTP_*`).
+   - *Catatan:* Anda tidak perlu mengisi URL Vercel secara manual pada `.env` karena tautan reset password di kedua aplikasi otomatis mendeteksi origin domain request.
 
 ---
 
-## 6. Login Awal Admin & Pergantian Email Pertama
+## 8. Login Awal Admin & Pergantian Email Pertama
 
-1. Buka Web Admin -> login dengan kredensial seed default:
+1. Buka Web Admin (`/login`) -> login dengan kredensial seed default:
    - **Email:** `admin@dlh-toraja.local`
    - **Password:** `AdminDLH2026!`
-2. Buka menu **Akun, Email OTP & SMTP**.
-3. Masukkan alamat email Gmail/dinas asli Anda dan password saat ini -> klik **Kirim Kode OTP ke Email Baru**.
-4. Cek kotak masuk email baru Anda, masukkan 6 digit OTP -> klik **Verifikasi & Simpan Email**.
-5. Setelah terverifikasi, seluruh login berikutnya, reset password, dan notifikasi laporan masuk dari web masyarakat otomatis menggunakan email baru tersebut.
+2. Buka menu **Akun, Email OTP & SMTP** (`/akun`).
+3. Masukkan alamat email Gmail/dinas aktif Anda dan password saat ini -> klik **Kirim Kode OTP ke Email Baru**.
+4. Cek kotak masuk (atau folder **Spam**) email baru Anda, masukkan 6 digit OTP -> klik **Verifikasi & Simpan Email**.
+5. Setelah terverifikasi, seluruh login berikutnya, reset password, dan notifikasi laporan masuk dari web masyarakat otomatis menggunakan email aktif tersebut.

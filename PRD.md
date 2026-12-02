@@ -1,9 +1,9 @@
 # PRD — Website Dinas Lingkungan Hidup (DLH) Kabupaten Tana Toraja
 
-> **Dokumen ini ditulis agar AI coding agent apa pun (atau developer manusia) bisa membangun seluruh website tanpa bertanya ulang.**
-> Semua isi dokumen sumber "Kebutuhan dan Rancangan Website DLH Tana Toraja (sementara)" sudah dimasukkan di sini. Bagian yang **disesuaikan** karena pemilihan stack modern (Next.js App Router + Tailwind CSS full-stack tanpa backend NestJS terpisah) diberi label **[KEPUTUSAN TEKNIS]** supaya mudah dibedakan dari kebutuhan asli.
+> **Dokumen ini mendokumentasikan kebutuhan dasar mitra (F01–F24), nilai tambah (K01–K15), hingga implementasi final sistem terpadu v3.0 (Bagian 26).**
+> Bagian 1–24 mempertahankan catatan baseline awal perancangan ("Kebutuhan dan Rancangan Website DLH Tana Toraja"), sedangkan **Bagian 26** menjabarkan **arsitektur aktual v3.0** yang berjalan di produksi: **2 aplikasi Next.js (`web-masyarakat` & `web-admin`) + PostgreSQL/Storage Supabase + Gmail SMTP** tanpa ketergantungan Google Form, Google Sheets, maupun Google My Maps.
 >
-> **Konteks:** proyek ini adalah tugas dari **Dinas Lingkungan Hidup (DLH) Kabupaten Tana Toraja** sebagai mitra. Karena dokumen sumber belum menjabarkan semuanya, bagian yang **dilengkapi secara kreatif** diberi label **[TAMBAHAN KREATIF]** (fitur dengan kode **K01–K15** di Bagian 7.4, serta isi siap pakai di Bagian 21–24). Label itu sengaja dipisah supaya mitra dan pembimbing bisa menerima, menolak, atau mengubahnya tanpa mengganggu kebutuhan asli (F01–F24).
+> **Konteks:** proyek ini adalah tugas untuk **Dinas Lingkungan Hidup (DLH) Kabupaten Tana Toraja** sebagai mitra. Kebutuhan asli (**F01–F24**), fitur nilai tambah (**K01–K15**), dan pengembangan sistem terpadu (**E01–E14** di Bagian 26) terdokumentasi terpisah agar keterlacakan kebutuhan awal dan implementasi final tetap terjaga.
 
 ---
 
@@ -33,13 +33,12 @@
 | Bahasa | Indonesia |
 | Biaya | Tidak ada biaya bulanan untuk hosting dan formulir (semua paket gratis). Satu-satunya biaya yang mungkin: nama domain (opsional). |
 
-### 1.1 Di luar cakupan (non-goals)
+### 1.1 Di luar cakupan (catatan baseline v1 -> diperluas pada v3.0)
 
-- Website **tidak** menindaklanjuti laporan secara otomatis.
-- Pelapor **tidak** bisa melihat status laporannya di website. Status diisi pegawai manual di Google Sheets (kolom F24).
-- Tidak ada login warga, tidak ada akun pengguna, tidak ada database sendiri.
-- Tidak ada penyimpanan data pelapor di server tim.
-- Tidak ada panel admin buatan sendiri. Pegawai mengelola lewat Google Sheets dan Google My Maps.
+Pada rancangan awal v1.0, pengaduan direncanakan memakai Google Form/Sheets tanpa login dan tanpa panel admin. Namun pada **implementasi final v3.0 (lihat Bagian 26)**, tim menaikkan arsitektur menjadi sistem mandiri penuh dengan **Supabase + Gmail SMTP**:
+- Tetap mendukung **Pengaduan Cepat tanpa akun** serta **Lacak Status publik** via nomor registrasi tanpa membocorkan identitas pelapor.
+- Ditambah opsi **Akun Warga (OTP Email)** untuk memantau riwayat pengaduan, **chat 2 arah** dengan admin, dan **pengajuan layanan online custom**.
+- Tersedia **Portal Web Admin** terpisah untuk pengelolaan menyeluruh data dinas tanpa menyentuh kode maupun layanan pihak ketiga Google.
 
 ### 1.2 [TAMBAHAN KREATIF] Latar belakang dan nilai bagi DLH
 
@@ -1351,3 +1350,88 @@ Catat waktu dan keberhasilan tiap tugas penerimaan sebagai bukti untuk "Kemudaha
 | 1.0 | PRD awal: semua isi dokumen sumber (F01–F24, non-fungsional, UI/UX, uji pengguna, bahan mitra, perangkat, kriteria selesai) + keputusan teknis NestJS/Next.js/Tailwind |
 | 1.1 | Menambahkan konteks proyek DLH, latar belakang dan indikator keberhasilan (1.2–1.3), fitur nilai tambah K01–K15 (7.4), bank konten siap pakai (21–22), pelatihan pegawai (23), dan glosarium (24) |
 | 1.2 | Penyederhanaan arsitektur teknis dari monorepo Next.js + NestJS menjadi Next.js Full-Stack (App Router + Route Handlers). Menghilangkan ketergantungan NestJS terpisah demi efisiensi ukuran proyek, eliminasi cold start pada paket hosting gratis, dan kemudahan deployment satu pintu |
+| 2.0 | Migrasi ke arsitektur 2 aplikasi (`web-masyarakat` & `web-admin`) dengan Supabase PostgreSQL + Storage + Gmail SMTP, menghilangkan Google Form/Sheets/My Maps, serta menambahkan akun warga OTP, pengajuan layanan online custom, dan chat admin–warga |
+| 3.0 | Pembaruan besar-besaran implementasi produksi: deteksi origin dinamis (tanpa URL statis di `.env`), pembatasan geofence peta pengaduan wilayah Tana Toraja, toggle WhatsApp di profil dinas, upload multi-berkas formulir layanan opsional, FAQ dinamis di Dashboard Admin, hapus kolektif berkonfirmasi (`pengaduan` & `pengajuan-layanan`), menu manajemen Akun Warga Terdaftar dengan penghapusan cascade + auto-logout warga, sistem Backup `.zip` bertanda tangan (`HMAC-SHA256` + `SHA-256`) & Restore ketat, serta Reset data default dengan backup otomatis pra-reset dan logout massal semua akun (warga & admin) |
+
+---
+
+## 26. [ARSITEKTUR & IMPLEMENTASI FINAL v3.0] Sistem Terpadu Dual-App + Supabase + Gmail SMTP
+
+Bagian ini merupakan spesifikasi teknis dan fungsional **aktual** yang telah diimplementasikan pada repositori saat ini.
+
+### 26.1 Arsitektur 2 Aplikasi Terpisah & Stack Produksi
+
+```
+PKM-DLH-Tana-Toraja/
+├── supabase/schema.sql       # 15 tabel PostgreSQL, index, RLS, 3 bucket Storage, & seed default
+├── web-masyarakat/           # Project Vercel #1 — Portal Publik & Dashboard Warga (Port 3000)
+└── web-admin/                # Project Vercel #2 — Portal Pegawai & Admin Dinas (Port 3001)
+```
+
+| Komponen | Teknologi Aktual | Kegunaan |
+|---|---|---|
+| Framework UI & Backend | Next.js `^14.2.20` (App Router, TypeScript `^5.7.2`, React `^18.3.1`) | SSR/ISR publik + Route Handlers serverless terisolasi |
+| Styling & Ikon | Tailwind CSS `^3.4.16`, `lucide-react` `^0.468.0` | Desain responsif mobile-first, aksesibel |
+| Database & Storage | `@supabase/supabase-js` `^2.49.1` (PostgreSQL + RLS + 3 Bucket Storage) | Penyimpanan seluruh data transaksional, master, foto, & dokumen resmi |
+| Email Transaksional | `nodemailer` `^6.10.0` (Gmail SMTP port 465 SSL) | Notifikasi pengaduan ke admin, OTP 6 digit daftar warga/ganti email admin, reset password |
+| Peta Interaktif | `leaflet` `^1.9.4` + tile OpenStreetMap | Peta kantor, peta TPS/TPS3R/Bank Sampah, pin koordinat laporan dengan geofence Tana Toraja |
+| Arsip & Kriptografi | `jszip` `^3.10.2`, `node:crypto` (`scrypt`, `HMAC-SHA256`, `SHA-256`) | Hashing password, session token cookie `HttpOnly`, tanda tangan digital backup `.zip` |
+
+### 26.2 Skema Basis Data Supabase (`supabase/schema.sql`)
+
+Total terdapat **15 tabel** dengan Row Level Security (RLS) aktif pada seluruh tabel:
+
+1. **Tabel Akses Publik Terbatas (`SELECT TO anon USING (active = true)` / `true`):**
+   - `schedules` — Jadwal angkut sampah per kecamatan, wilayah, hari, jam, titik kumpul.
+   - `locations` — Titik `TPS`, `TPS3R`, dan `Bank Sampah` lengkap koordinat `lat`/`lng` & jam buka.
+   - `announcements` — Pengumuman dinas aktif.
+   - `services` — Layanan publik dengan mode `static` / `online`, `online_steps` (JSONB), `requires_result_document`, serta `formulir_files` (JSONB multi-berkas) dan kolom kompatibilitas `formulir_url` / `formulir_nama`.
+   - `site_settings` — Profil instansi, kontak, sosial media, `enable_whatsapp` (toggle tombol WA), visi, misi, tugas pokok, dan struktur pejabat.
+   - `faqs` — Pertanyaan yang sering diajukan warga (`kategori`, `pertanyaan`, `jawaban`, `show_on_home`, `sort_order`, `active`).
+
+2. **Tabel Privat (Tanpa Policy `anon`, diakses khusus lewat `service_role` di Route Handlers):**
+   - `admin_users`, `admin_otps`, `admin_password_resets` — Autentikasi admin, verifikasi OTP pergantian email, dan token reset password.
+   - `citizen_users`, `citizen_registration_otps`, `citizen_password_resets` — Akun warga (hanya tercipta setelah OTP 6 digit terverifikasi), OTP pendaftaran tertunda, dan token reset password warga.
+   - `complaints` — Laporan pengaduan warga (`source`: `'web'` atau `'dashboard'`, `citizen_id`, `location_lat`, `location_lng`, `photo_url`, status `Baru`/`Diproses`/`Selesai`/`Ditolak`).
+   - `service_submissions` — Pengajuan layanan online (`LYN-YYYYMMDD-XXXX`, `step_data`, `step_statuses`, `result_document_url`, status `Menunggu`/`Diproses`/`Perlu Perbaikan`/`Disetujui`/`Ditolak`).
+   - `chat_messages` — Pesan percakapan 2 arah antara admin dan warga berakun dengan konteks `complaint` atau `service_submission`.
+
+3. **Bucket Supabase Storage Publik Baca (`max 5–10 MB`):**
+   - `complaint-photos` (`image/jpeg`, `image/png`, `image/webp`, maks. 5 MB)
+   - `service-attachments` (PDF, Word `.doc/.docx`, Excel `.xls/.xlsx`, JPG/PNG/WEBP, maks. 10 MB) — menyimpan berkas syarat warga (`citizen-<id>/`) dan berkas unduhan layanan admin (`templates/`)
+   - `service-results` (PDF, JPG/PNG/WEBP, maks. 10 MB) — dokumen surat hasil resmi terbitan admin
+
+### 26.3 Daftar Fitur Tambahan Terimplementasi (Kode E01–E14)
+
+| Kode | Modul | Spesifikasi Implementasi |
+|---|---|---|
+| **E01** | Peta Geofence Tana Toraja (`web-masyarakat`) | Pemilihan koordinat lokasi pengaduan pada Leaflet dibatasi oleh poligon batas administratif Kabupaten Tana Toraja (`toraja-bounds.ts`, `ComplaintMapPicker.tsx`) dan divalidasi ulang di server (`/api/complaints`). |
+| **E02** | Autentikasi Warga OTP Email (`web-masyarakat`) | Pendaftaran (`/daftar`), masuk (`/masuk`), lupa/reset password (`/lupa-password-warga`, `/reset-password-warga`) dengan kode OTP 6 digit via Gmail SMTP (`citizen_registration_otps`), peringatan cek folder Kotak Masuk maupun Spam, serta deteksi origin domain dinamis (`site-url.ts`). |
+| **E03** | Dashboard Warga & Lacak Terpadu (`/dashboard`) | Warga berakun dapat mengirim & memantau pengaduan dengan paginasi, mengajukan layanan online bertahap (`OnlineServiceWizard`), merevisi berkas/isian saat diminta perbaikan, serta mengunduh surat hasil. |
+| **E04** | Chat Langsung Warga <-> Admin | Fitur percakapan dua arah (`ChatPanel.tsx` & `AdminChatPanel.tsx`) untuk pengaduan bersumber `dashboard` maupun seluruh pengajuan layanan online. |
+| **E05** | Builder Layanan Online Custom & Multi-Berkas (`web-admin`) | Admin dapat membuat layanan mode `Info Statis` atau `Layanan Online (Full Custom)` (`OnlineServiceBuilder.tsx` dengan tipe input `text`, `textarea`, `file`, `number`, `date`, `select`) serta mengunggah **0, 1, atau lebih dari 1 berkas formulir unduhan** (`ServiceFormulirUploader.tsx` & `/api/admin/services/upload-formulir`). |
+| **E06** | Manajemen Pengajuan Layanan (`/pengajuan-layanan`) | Admin memeriksa data/lampiran pemohon, memperbarui status keseluruhan & per tahap, mengobrol via chat, serta mengunggah file surat hasil (`/api/admin/submissions/[id]/upload-result`). |
+| **E07** | FAQ Dinamis & Customable (`/faq`) | Seluruh FAQ di Beranda (`show_on_home`) dan halaman Pengaduan (`kategori = Pengaduan`) dikelola dinamis dari Dashboard Admin dengan dukungan kategori custom, pengaturan urutan tampil, serta toggle aktif/beranda instan. |
+| **E08** | Pengaturan Profil & Toggle WhatsApp (`/profil-dinas`) | Seluruh profil dinas, pejabat, kontak, dan status aktif/nonaktif tombol WhatsApp mengambang (`enable_whatsapp`) diatur langsung dari admin tanpa mengubah kode. |
+| **E09** | Keamanan Email Admin OTP + Uji SMTP (`/akun`) | Admin default awal wajib diarahkan mengganti email dummy `.local` ke email aktif melalui verifikasi OTP 6 digit; dilengkapi uji koneksi SMTP langsung dan alur lupa/reset password berorigin dinamis. |
+| **E10** | Hapus Kolektif & Modal Konfirmasi Wajib (`/pengaduan`, `/pengajuan-layanan`) | Admin dapat memilih satu atau banyak baris melalui checkbox (`BulkDeleteBar.tsx`) dan setiap penghapusan satuan maupun kolektif wajib melewati `DeleteConfirmModal.tsx` (centang konfirmasi). Server memvalidasi ulang status (`Selesai`/`Ditolak` untuk pengaduan, `Ditolak` untuk pengajuan). |
+| **E11** | Manajemen Akun Warga Terdaftar (`/akun-warga`) | Admin dapat meninjau daftar & detail akun warga beserta riwayat pengaduan/pengajuan layanannya (tanpa pernah mengekspos `password_hash`), serta menghapus akun satuan maupun kolektif dengan konfirmasi. |
+| **E12** | Penghapusan Akun Warga Bersih Total (`citizen-cleanup.ts`) | Saat akun warga dihapus admin, sistem menghapus seluruh data terkait: `chat_messages`, `complaints`, `service_submissions`, token OTP/reset, serta seluruh file Storage di `complaint-photos`, `service-attachments`, dan `service-results`. |
+| **E13** | Auto-Logout Sesi Invalid Real-Time | Watcher `/api/citizen/me` (`Header.tsx`) dan `/api/auth/me` (`AdminShell.tsx`) beserta pembersihan cookie pada respons `401` otomatis mengeluarkan warga atau admin jika akun dihapus, direset, atau direstore (termasuk saat tab dibuka kembali atau menerima `401`). |
+| **E14** | Backup `.zip` Bertanda Tangan, Restore Ketat & Reset Berbackup (`/backup-reset`) | Export `.zip` seluruh 10 tabel + 3 bucket Storage disertai `manifest.json` (`projectRef` + `SHA-256` per file) dan `SIGNATURE.sig` (`HMAC-SHA256`). Restore 2-tahap menolak segala file asing/hasil modifikasi manual. Reset mewajibkan konfirmasi ganda (`RESET DATA DEFAULT`), otomatis mengunduh backup pra-reset tervalidasi `X-Backup-Token` sebelum menghapus data, memulihkan data default, dan me-logout seluruh akun (warga & admin) dengan rotasi UUID. |
+
+### 26.4 Variabel Environment Produksi (2 Project Vercel)
+
+Aplikasi dirancang **zero hardcode domain**—tautan reset password otomatis mengikuti header request domain masing-masing deployment.
+
+- **Project Vercel 1 (`web-masyarakat/.env.example`):**
+  - `NEXT_PUBLIC_SUPABASE_URL`
+  - `SUPABASE_SERVICE_ROLE_KEY`
+  - `CITIZEN_SESSION_SECRET` (string acak min. 32 karakter)
+  - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`
+- **Project Vercel 2 (`web-admin/.env.example`):**
+  - `NEXT_PUBLIC_SUPABASE_URL`
+  - `SUPABASE_SERVICE_ROLE_KEY`
+  - `ADMIN_SESSION_SECRET` (string acak min. 32 karakter)
+  - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`
+

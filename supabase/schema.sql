@@ -68,6 +68,18 @@ CREATE TABLE IF NOT EXISTS public.citizen_registration_otps (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- 5b. Tabel OTP Verifikasi Pergantian Email Akun Masyarakat
+CREATE TABLE IF NOT EXISTS public.citizen_email_otps (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  citizen_id UUID NOT NULL REFERENCES public.citizen_users(id) ON DELETE CASCADE,
+  new_email TEXT NOT NULL,
+  otp_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- 6. Tabel Token Reset Password Akun Masyarakat
 CREATE TABLE IF NOT EXISTS public.citizen_password_resets (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -291,6 +303,7 @@ CREATE INDEX IF NOT EXISTS idx_locations_jenis ON public.locations(jenis);
 CREATE INDEX IF NOT EXISTS idx_announcements_active ON public.announcements(active, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_admin_otps_admin ON public.admin_otps(admin_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_citizen_otps_email ON public.citizen_registration_otps(email, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_citizen_email_otps_citizen ON public.citizen_email_otps(citizen_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_submissions_citizen ON public.service_submissions(citizen_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_submissions_service ON public.service_submissions(service_id, status);
 CREATE INDEX IF NOT EXISTS idx_submissions_status ON public.service_submissions(status, created_at DESC);
@@ -306,6 +319,7 @@ ALTER TABLE public.admin_otps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_password_resets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.citizen_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.citizen_registration_otps ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.citizen_email_otps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.citizen_password_resets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.complaints ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.service_submissions ENABLE ROW LEVEL SECURITY;

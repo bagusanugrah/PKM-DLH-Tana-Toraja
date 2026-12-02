@@ -20,6 +20,9 @@ import {
   Search,
   FileEdit,
   RefreshCw,
+  Mail,
+  Send,
+  KeyRound,
 } from 'lucide-react';
 import type { CitizenUserSession } from '../lib/citizen-auth';
 import type { ExtendedLayanan } from '../lib/services';
@@ -83,7 +86,13 @@ export function CitizenDashboardClient({
 }: CitizenDashboardClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialTab = searchParams.get('tab') === 'layanan' ? 'layanan' : 'pengaduan';
+  const initialTabParam = searchParams.get('tab');
+  const initialTab =
+    initialTabParam === 'layanan'
+      ? 'layanan'
+      : initialTabParam === 'profil'
+        ? 'profil'
+        : 'pengaduan';
   const preselectedServiceId = searchParams.get('service');
 
   const [user, setUser] = useState<CitizenUserSession>(initialUser);
@@ -138,7 +147,17 @@ export function CitizenDashboardClient({
   const [pAlamat, setPAlamat] = useState(initialUser.alamat);
   const [curPass, setCurPass] = useState('');
   const [newPass, setNewPass] = useState('');
+  const [confirmPass, setConfirmPass] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // Email change + OTP
+  const [newEmail, setNewEmail] = useState('');
+  const [emailPassword, setEmailPassword] = useState('');
+  const [emailOtpId, setEmailOtpId] = useState<string | null>(null);
+  const [emailOtpTarget, setEmailOtpTarget] = useState('');
+  const [emailOtpCode, setEmailOtpCode] = useState('');
+  const [requestingEmailOtp, setRequestingEmailOtp] = useState(false);
+  const [verifyingEmailOtp, setVerifyingEmailOtp] = useState(false);
 
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
@@ -304,8 +323,72 @@ export function CitizenDashboardClient({
     }
   };
 
+  const handleRequestEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRequestingEmailOtp(true);
+    try {
+      const res = await fetch('/api/citizen/me/request-email-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          newEmail,
+          currentPassword: emailPassword,
+        }),
+      });
+      if (res.status === 401) {
+        notifyCitizenSessionInvalid();
+        return;
+      }
+      const json = await res.json();
+      if (!res.ok) return showToast('error', json.error);
+      setEmailOtpId(json.otpId);
+      setEmailOtpTarget(json.targetEmail);
+      setEmailOtpCode('');
+      showToast('success', json.message);
+    } finally {
+      setRequestingEmailOtp(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailOtpId) return;
+    setVerifyingEmailOtp(true);
+    try {
+      const res = await fetch('/api/citizen/me/verify-email-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          otpId: emailOtpId,
+          otpCode: emailOtpCode,
+        }),
+      });
+      if (res.status === 401) {
+        notifyCitizenSessionInvalid();
+        return;
+      }
+      const json = await res.json();
+      if (!res.ok) return showToast('error', json.error);
+      if (json.user) {
+        setUser(json.user);
+      }
+      setEmailOtpId(null);
+      setEmailOtpTarget('');
+      setEmailOtpCode('');
+      setNewEmail('');
+      setEmailPassword('');
+      showToast('success', json.message);
+      router.refresh();
+    } finally {
+      setVerifyingEmailOtp(false);
+    }
+  };
+
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (newPass !== confirmPass) {
+      return showToast('error', 'Konfirmasi password baru tidak cocok.');
+    }
     setSavingProfile(true);
     try {
       const res = await fetch('/api/citizen/me', {
@@ -315,6 +398,7 @@ export function CitizenDashboardClient({
           action: 'password',
           currentPassword: curPass,
           newPassword: newPass,
+          confirmPassword: confirmPass,
         }),
       });
       if (res.status === 401) {
@@ -325,6 +409,7 @@ export function CitizenDashboardClient({
       if (!res.ok) return showToast('error', json.error);
       setCurPass('');
       setNewPass('');
+      setConfirmPass('');
       showToast('success', json.message);
     } finally {
       setSavingProfile(false);
@@ -1002,48 +1087,201 @@ export function CitizenDashboardClient({
 
         {/* TAB 3: PROFIL AKUN */}
         {activeTab === 'profil' && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <form onSubmit={handleSaveProfile} className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-4">
-              <h2 className="text-lg font-bold text-gray-900 border-b pb-2">Data Diri Akun Warga</h2>
-              <div>
-                <label className="block text-sm font-bold text-gray-800 mb-1">Email (Tidak dapat diubah)</label>
-                <input type="email" disabled value={user.email} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 bg-gray-100 text-gray-500 text-sm min-h-11" />
+          <div className="space-y-6">
+            {/* Ganti Email Akun Warga (Wajib OTP Email Baru) */}
+            <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 pb-3">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 rounded-lg bg-brand-surface text-brand mt-0.5">
+                    <Mail className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-gray-900">
+                      Ganti Email Akun (Wajib Verifikasi OTP)
+                    </h2>
+                    <p className="text-xs text-gray-600 mt-0.5">
+                      Email hanya akan berubah setelah kode OTP 6 digit yang dikirim ke alamat email baru berhasil diverifikasi.
+                    </p>
+                  </div>
+                </div>
+                <div className="text-xs bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 shrink-0">
+                  <span className="text-gray-500 block">Email aktif saat ini:</span>
+                  <span className="font-bold text-gray-900">{user.email}</span>
+                </div>
               </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-800 mb-1">Nama Lengkap</label>
-                <input type="text" required value={pNama} onChange={(e) => setPNama(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-800 mb-1">Nomor HP / WA</label>
-                <input type="tel" required value={pPhone} onChange={(e) => setPPhone(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-800 mb-1">Kecamatan</label>
-                <input type="text" value={pKecamatan} onChange={(e) => setPKecamatan(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-800 mb-1">Alamat</label>
-                <input type="text" value={pAlamat} onChange={(e) => setPAlamat(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
-              </div>
-              <button type="submit" disabled={savingProfile} className="px-5 py-2.5 rounded-lg bg-brand hover:bg-brand-light text-white font-bold text-sm min-h-11">
-                Simpan Profil
-              </button>
-            </form>
 
-            <form onSubmit={handleChangePassword} className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-4 h-fit">
-              <h2 className="text-lg font-bold text-gray-900 border-b pb-2">Ubah Password Akun</h2>
-              <div>
-                <label className="block text-sm font-bold text-gray-800 mb-1">Password Saat Ini</label>
-                <input type="password" required value={curPass} onChange={(e) => setCurPass(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-800 mb-1">Password Baru (Min. 8 karakter)</label>
-                <input type="password" required minLength={8} value={newPass} onChange={(e) => setNewPass(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
-              </div>
-              <button type="submit" disabled={savingProfile} className="px-5 py-2.5 rounded-lg bg-gray-900 hover:bg-gray-800 text-white font-bold text-sm min-h-11">
-                Perbarui Password
-              </button>
-            </form>
+              {!emailOtpId ? (
+                <form onSubmit={handleRequestEmailOtp} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-bold text-gray-800 mb-1">
+                        Alamat Email Baru
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={newEmail}
+                        onChange={(e) => setNewEmail(e.target.value)}
+                        placeholder="email.baru@gmail.com"
+                        className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-bold text-gray-800 mb-1">
+                        Konfirmasi Password Saat Ini
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        value={emailPassword}
+                        onChange={(e) => setEmailPassword(e.target.value)}
+                        placeholder="Masukkan password akun Anda saat ini"
+                        className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={requestingEmailOtp}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand hover:bg-brand-light disabled:opacity-60 text-white text-sm font-bold min-h-11"
+                  >
+                    {requestingEmailOtp ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Send className="w-4 h-4" />
+                    )}
+                    <span>Kirim Kode OTP ke Email Baru</span>
+                  </button>
+                </form>
+              ) : (
+                <form
+                  onSubmit={handleVerifyEmailOtp}
+                  className="p-5 rounded-xl bg-brand-surface border border-brand/30 space-y-4"
+                >
+                  <div>
+                    <span className="text-xs font-bold uppercase text-brand block">
+                      Langkah 2 dari 2: Verifikasi OTP Email Baru
+                    </span>
+                    <p className="text-sm text-gray-800 mt-1">
+                      Masukkan 6 digit kode OTP yang telah dikirim ke{' '}
+                      <strong>{emailOtpTarget}</strong> (berlaku 10 menit, maksimal 5x percobaan).
+                    </p>
+                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2">
+                      Jika email kode OTP belum terlihat di Kotak Masuk (Inbox), silakan periksa folder{' '}
+                      <strong>Spam</strong> atau <strong>Junk</strong>.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="\d{6}"
+                      maxLength={6}
+                      required
+                      value={emailOtpCode}
+                      onChange={(e) => setEmailOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="6 digit kode OTP"
+                      className="sm:w-56 px-4 py-2.5 rounded-lg border border-gray-300 bg-white text-center font-mono text-lg font-bold tracking-widest min-h-11"
+                    />
+                    <button
+                      type="submit"
+                      disabled={verifyingEmailOtp || emailOtpCode.length !== 6}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-brand hover:bg-brand-light disabled:opacity-60 text-white text-sm font-bold min-h-11"
+                    >
+                      {verifyingEmailOtp && <Loader2 className="w-4 h-4 animate-spin" />}
+                      <span>Verifikasi &amp; Simpan Email</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmailOtpId(null);
+                        setEmailOtpTarget('');
+                        setEmailOtpCode('');
+                      }}
+                      className="px-4 py-2.5 rounded-lg border border-gray-300 bg-white text-sm font-semibold text-gray-700 min-h-11"
+                    >
+                      Batalkan
+                    </button>
+                  </div>
+                </form>
+              )}
+            </section>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <form onSubmit={handleSaveProfile} className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-4">
+                <h2 className="text-lg font-bold text-gray-900 border-b pb-2">Data Diri Akun Warga</h2>
+                <div>
+                  <label className="block text-sm font-bold text-gray-800 mb-1">
+                    Email Terdaftar (Diubah lewat OTP di atas)
+                  </label>
+                  <input type="email" disabled value={user.email} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 bg-gray-100 text-gray-600 text-sm min-h-11" />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-gray-800 mb-1">Nama Lengkap</label>
+                  <input type="text" required value={pNama} onChange={(e) => setPNama(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-gray-800 mb-1">Nomor HP / WA</label>
+                  <input type="tel" required value={pPhone} onChange={(e) => setPPhone(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-gray-800 mb-1">Kecamatan</label>
+                  <input type="text" value={pKecamatan} onChange={(e) => setPKecamatan(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-gray-800 mb-1">Alamat</label>
+                  <input type="text" value={pAlamat} onChange={(e) => setPAlamat(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+                </div>
+                <button type="submit" disabled={savingProfile} className="px-5 py-2.5 rounded-lg bg-brand hover:bg-brand-light text-white font-bold text-sm min-h-11">
+                  Simpan Profil
+                </button>
+              </form>
+
+              <form onSubmit={handleChangePassword} className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-4 h-fit">
+                <div className="flex items-center gap-2 border-b pb-2">
+                  <KeyRound className="w-5 h-5 text-brand" />
+                  <h2 className="text-lg font-bold text-gray-900">Ubah Password Akun</h2>
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-gray-800 mb-1">Password Saat Ini</label>
+                  <input type="password" required value={curPass} onChange={(e) => setCurPass(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-gray-800 mb-1">Password Baru (Min. 8 karakter)</label>
+                  <input type="password" required minLength={8} value={newPass} onChange={(e) => setNewPass(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-gray-800 mb-1">Konfirmasi Password Baru</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={confirmPass}
+                    onChange={(e) => setConfirmPass(e.target.value)}
+                    placeholder="Ketik ulang password baru"
+                    className={`w-full px-3 py-2.5 rounded-lg border text-sm min-h-11 ${
+                      confirmPass && newPass !== confirmPass
+                        ? 'border-red-400 bg-red-50/40'
+                        : 'border-gray-300'
+                    }`}
+                  />
+                  {confirmPass && newPass !== confirmPass && (
+                    <p className="text-xs text-red-600 mt-1 font-medium">
+                      Konfirmasi password tidak sama dengan password baru.
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="submit"
+                  disabled={savingProfile || (Boolean(confirmPass) && newPass !== confirmPass)}
+                  className="px-5 py-2.5 rounded-lg bg-gray-900 hover:bg-gray-800 disabled:opacity-60 text-white font-bold text-sm min-h-11"
+                >
+                  Perbarui Password
+                </button>
+              </form>
+            </div>
           </div>
         )}
       </div>

@@ -34,6 +34,7 @@ export async function PATCH(request: NextRequest) {
     alamat?: string;
     currentPassword?: string;
     newPassword?: string;
+    confirmPassword?: string;
   };
   try {
     body = await request.json();
@@ -44,9 +45,16 @@ export async function PATCH(request: NextRequest) {
   if (body.action === 'password') {
     const currentPassword = body.currentPassword || '';
     const newPassword = body.newPassword || '';
+    const confirmPassword = body.confirmPassword || '';
     if (!currentPassword || newPassword.length < 8) {
       return NextResponse.json(
         { error: 'Password saat ini wajib diisi dan password baru minimal 8 karakter.' },
+        { status: 400 }
+      );
+    }
+    if (!confirmPassword || newPassword !== confirmPassword) {
+      return NextResponse.json(
+        { error: 'Konfirmasi password baru tidak cocok.' },
         { status: 400 }
       );
     }

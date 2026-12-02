@@ -202,10 +202,21 @@ export async function sendServiceSubmissionNotification(payload: {
   }
 }
 
-export async function sendCitizenOtpEmail(
-  toEmail: string,
-  otpCode: string,
-  citizenName: string
+interface CitizenOtpTemplateOptions {
+  toEmail: string;
+  otpCode: string;
+  citizenName: string;
+  heading: string;
+  introText: string;
+  footerNote: string;
+  subjectPrefix: string;
+  textSummary: string;
+  logLabel: string;
+  failError: string;
+}
+
+async function sendCitizenOtpTemplate(
+  opts: CitizenOtpTemplateOptions
 ): Promise<{ sent: boolean; error?: string }> {
   if (!isSmtpConfigured()) {
     return {
@@ -218,17 +229,17 @@ export async function sendCitizenOtpEmail(
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#1f2937;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">
       <div style="background:#1F6B4A;color:#ffffff;padding:18px 22px;">
-        <h2 style="margin:0;font-size:18px;">Kode OTP Pendaftaran Akun Warga</h2>
+        <h2 style="margin:0;font-size:18px;">${escapeHtml(opts.heading)}</h2>
       </div>
       <div style="padding:22px;line-height:1.6;">
-        <p>Halo <strong>${escapeHtml(citizenName)}</strong>,</p>
-        <p>Terima kasih telah mendaftar di Portal Masyarakat DLH Kabupaten Tana Toraja. Masukkan kode OTP berikut untuk mengaktifkan akun Anda:</p>
+        <p>Halo <strong>${escapeHtml(opts.citizenName)}</strong>,</p>
+        <p>${escapeHtml(opts.introText)}</p>
         <div style="margin:20px 0;text-align:center;">
           <span style="display:inline-block;padding:14px 28px;background:#E8F5EE;border:2px dashed #1F6B4A;border-radius:8px;font-size:28px;font-weight:bold;letter-spacing:6px;color:#0F3525;font-family:monospace;">
-            ${escapeHtml(otpCode)}
+            ${escapeHtml(opts.otpCode)}
           </span>
         </div>
-        <p style="font-size:13px;color:#4b5563;">Kode berlaku selama <strong>10 menit</strong>. Jika verifikasi tidak diselesaikan, akun tidak akan dibuat.</p>
+        <p style="font-size:13px;color:#4b5563;">Kode berlaku selama <strong>10 menit</strong>. ${escapeHtml(opts.footerNote)}</p>
       </div>
       <div style="background:#f3f4f6;padding:12px 22px;font-size:12px;color:#6b7280;">
         Dinas Lingkungan Hidup Kabupaten Tana Toraja
@@ -239,19 +250,62 @@ export async function sendCitizenOtpEmail(
   try {
     await transporter.sendMail({
       from,
-      to: toEmail,
-      subject: `[OTP: ${otpCode}] Verifikasi Pendaftaran Akun Warga DLH Tana Toraja`,
-      text: `Halo ${citizenName},\n\nKode OTP pendaftaran akun warga DLH Tana Toraja Anda adalah: ${otpCode}\nKode berlaku 10 menit.`,
+      to: opts.toEmail,
+      subject: `[OTP: ${opts.otpCode}] ${opts.subjectPrefix}`,
+      text: `Halo ${opts.citizenName},\n\n${opts.textSummary}: ${opts.otpCode}\nKode berlaku 10 menit. ${opts.footerNote}`,
       html,
     });
     return { sent: true };
   } catch (err) {
-    console.error('Gagal kirim OTP warga:', err);
+    console.error(`${opts.logLabel}:`, err);
     return {
       sent: false,
-      error: 'Gagal mengirim kode OTP ke email Anda. Periksa alamat email atau konfigurasi SMTP.',
+      error: opts.failError,
     };
   }
+}
+
+export async function sendCitizenOtpEmail(
+  toEmail: string,
+  otpCode: string,
+  citizenName: string
+): Promise<{ sent: boolean; error?: string }> {
+  return sendCitizenOtpTemplate({
+    toEmail,
+    otpCode,
+    citizenName,
+    heading: 'Kode OTP Pendaftaran Akun Warga',
+    introText:
+      'Terima kasih telah mendaftar di Portal Masyarakat DLH Kabupaten Tana Toraja. Masukkan kode OTP berikut untuk mengaktifkan akun Anda:',
+    footerNote: 'Jika verifikasi tidak diselesaikan, akun tidak akan dibuat.',
+    subjectPrefix: 'Verifikasi Pendaftaran Akun Warga DLH Tana Toraja',
+    textSummary: 'Kode OTP pendaftaran akun warga DLH Tana Toraja Anda adalah',
+    logLabel: 'Gagal kirim OTP warga',
+    failError:
+      'Gagal mengirim kode OTP ke email Anda. Periksa alamat email atau konfigurasi SMTP.',
+  });
+}
+
+export async function sendCitizenEmailChangeOtpEmail(
+  toEmail: string,
+  otpCode: string,
+  citizenName: string
+): Promise<{ sent: boolean; error?: string }> {
+  return sendCitizenOtpTemplate({
+    toEmail,
+    otpCode,
+    citizenName,
+    heading: 'Kode OTP Verifikasi Email Baru Warga',
+    introText:
+      'Anda mengajukan pergantian alamat email akun warga DLH Kabupaten Tana Toraja ke alamat ini. Masukkan kode OTP berikut untuk menyelesaikannya:',
+    footerNote:
+      'Jika Anda tidak meminta pergantian email ini, abaikan pesan ini dan email akun Anda tidak akan berubah.',
+    subjectPrefix: 'Verifikasi Pergantian Email Akun Warga DLH Tana Toraja',
+    textSummary: 'Kode OTP pergantian email akun warga DLH Tana Toraja Anda adalah',
+    logLabel: 'Gagal kirim OTP ganti email warga',
+    failError:
+      'Gagal mengirim kode OTP ke alamat email baru. Periksa alamat email atau konfigurasi SMTP.',
+  });
 }
 
 export async function sendCitizenPasswordResetEmail(

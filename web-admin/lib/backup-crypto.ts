@@ -37,6 +37,7 @@ const DELETE_TABLES_ORDER = [
   'service_submissions',
   'complaints',
   'citizen_password_resets',
+  'citizen_email_otps',
   'citizen_registration_otps',
   'citizen_users',
   'faqs',

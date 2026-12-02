@@ -154,6 +154,7 @@ export async function deleteCitizenAccountsCascade(
   }
 
   await supabase.from('citizen_password_resets').delete().in('citizen_id', targetIds);
+  await supabase.from('citizen_email_otps').delete().in('citizen_id', targetIds);
   if (targetEmails.length > 0) {
     await supabase.from('citizen_registration_otps').delete().in('email', targetEmails);
   }

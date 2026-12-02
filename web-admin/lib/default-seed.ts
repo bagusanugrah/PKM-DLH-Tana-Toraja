@@ -1,3 +1,5 @@
+import { DEFAULT_ORG_STRUCTURE } from './org-structure';
+
 export const DEFAULT_ADMIN_SEED = {
   email: 'admin@dlh-toraja.local',
   password_hash:
@@ -39,13 +41,7 @@ export const DEFAULT_SITE_SETTINGS_SEED = {
     'Penanganan pengaduan pencemaran dan kerusakan lingkungan hidup.',
     'Pemberdayaan bank sampah, TPS3R, dan edukasi pemilahan sampah warga.',
   ],
-  pejabat: [
-    { nama: 'Ir. Yulius Sampe Rante, M.Si', jabatan: 'Kepala Dinas' },
-    { nama: 'Dra. Maria Pongtiku', jabatan: 'Sekretaris Dinas' },
-    { nama: 'Markus Tandi, S.T., M.Env', jabatan: 'Kepala Bidang Pengelolaan Sampah dan Limbah B3' },
-    { nama: 'Elisabeth Rombe, S.Hut', jabatan: 'Kepala Bidang Pengendalian Pencemaran dan Kerusakan Lingkungan' },
-    { nama: 'Yohanis Salusu, S.Sos', jabatan: 'Kepala Bidang Penaatan dan Peningkatan Kapasitas Lingkungan Hidup' },
-  ],
+  pejabat: DEFAULT_ORG_STRUCTURE,
 };
 
 export const DEFAULT_SCHEDULES_SEED = [

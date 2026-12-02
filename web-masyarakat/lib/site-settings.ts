@@ -1,6 +1,7 @@
 import { siteConfig, SiteConfig } from '../content/site';
-import { profilData, ProfilData, Pejabat } from '../content/profil';
+import { profilData, ProfilData } from '../content/profil';
 import { getSupabaseServer } from './supabase';
+import { normalizeOrgNodes } from './org-structure';
 
 export interface DynamicSiteBundle {
   site: SiteConfig;
@@ -19,9 +20,7 @@ export async function fetchSiteBundle(): Promise<DynamicSiteBundle> {
         .maybeSingle();
 
       if (!error && data) {
-        const pejabatList: Pejabat[] = Array.isArray(data.pejabat)
-          ? data.pejabat
-          : profilData.pejabat;
+        const pejabatList = normalizeOrgNodes(data.pejabat);
 
         return {
           site: {

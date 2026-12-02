@@ -1,8 +1,9 @@
 import { Metadata } from 'next';
-import Image from 'next/image';
 import { Target, Compass, Award, MapPin, Clock, Phone, Mail, ExternalLink, Users } from 'lucide-react';
 import { getSiteBundle } from '../../lib/api';
+import { flattenOrgTreeDfs } from '../../lib/org-structure';
 import { OfficeMap } from '../../components/OfficeMap';
+import { ProfilOrgChartSection } from '../../components/ProfilOrgChartSection';
 
 export const dynamic = 'force-dynamic';
 
@@ -91,61 +92,41 @@ export default async function ProfilPage() {
         </div>
 
         {/* Pejabat Struktural */}
-        <div className="p-6 sm:p-8 bg-white rounded-xl border border-gray-200 shadow-sm">
-          <div className="flex items-center gap-3 mb-5">
-            <div className="w-10 h-10 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center">
-              <Users className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <h2 className="text-xl font-bold text-gray-900">
-              Pimpinan &amp; Pejabat Struktural
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {profil.pejabat.map((p, idx) => (
-              <div key={idx} className="p-4 rounded-xl border border-gray-200 bg-gray-50/50">
-                <span className="text-xs font-bold uppercase tracking-wider text-brand block mb-1">
-                  {p.jabatan}
-                </span>
-                <span className="text-sm sm:text-base font-bold text-gray-900 block">
-                  {p.nama}
-                </span>
+        {(() => {
+          const orderedNodes = flattenOrgTreeDfs(profil.pejabat).map((item) => item.node);
+          const namedOfficials = orderedNodes.filter((n) => n.nama.trim().length > 0);
+          const displayCards = namedOfficials.length > 0 ? namedOfficials : orderedNodes;
+          return (
+            <div className="p-6 sm:p-8 bg-white rounded-xl border border-gray-200 shadow-sm">
+              <div className="flex items-center gap-3 mb-5">
+                <div className="w-10 h-10 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center">
+                  <Users className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <h2 className="text-xl font-bold text-gray-900">
+                  Pimpinan &amp; Pejabat Struktural
+                </h2>
               </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Bagan Struktur Organisasi */}
-        <div className="p-6 sm:p-8 bg-white rounded-xl border border-gray-200 shadow-sm space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-bold text-gray-900">
-                Bagan Struktur Organisasi
-              </h2>
-              <p className="text-sm text-gray-600">
-                Struktur hierarki dan pembagian bidang kerja di lingkungan DLH Kabupaten Tana Toraja.
-              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {displayCards.map((p) => (
+                  <div key={p.id} className="p-4 rounded-xl border border-gray-200 bg-gray-50/50">
+                    <span className="text-xs font-bold uppercase tracking-wider text-brand block mb-1">
+                      {p.jabatan}
+                    </span>
+                    <span className="text-sm sm:text-base font-bold text-gray-900 block">
+                      {p.nama || '-'}
+                    </span>
+                    {p.sublabel && (
+                      <span className="text-xs text-gray-500 block mt-0.5">{p.sublabel}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
-            <a
-              href={profil.baganStruktur.gambarUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 text-sm font-semibold min-h-11 shadow-sm transition-colors w-fit"
-            >
-              <span>Lihat Ukuran Penuh</span>
-              <ExternalLink className="w-4 h-4" aria-hidden="true" />
-            </a>
-          </div>
+          );
+        })()}
 
-          <div className="rounded-xl border border-gray-200 overflow-hidden bg-gray-50 p-2 sm:p-4">
-            <Image
-              src={profil.baganStruktur.gambarUrl}
-              alt={profil.baganStruktur.altText}
-              width={900}
-              height={650}
-              className="w-full h-auto rounded-lg object-contain mx-auto"
-            />
-          </div>
-        </div>
+        {/* Bagan Struktur Organisasi (100% Dinamis dari Hierarki Admin) */}
+        <ProfilOrgChartSection nodes={profil.pejabat} orgName={site.namaDinas} />
 
         {/* Kontak & Peta Lokasi Kantor */}
         <div className="p-6 sm:p-8 bg-white rounded-xl border border-gray-200 shadow-sm space-y-6">

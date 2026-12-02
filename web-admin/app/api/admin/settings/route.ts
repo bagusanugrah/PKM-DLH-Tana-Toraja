@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminApi } from '../../../../lib/auth';
+import { normalizeOrgNodes } from '../../../../lib/org-structure';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,8 +55,12 @@ export async function PATCH(request: NextRequest) {
   const updateData: Record<string, unknown> = { updated_at: new Date().toISOString() };
   for (const field of allowed) {
     if (body[field] !== undefined) {
-      updateData[field] =
-        typeof body[field] === 'string' ? (body[field] as string).trim() : body[field];
+      if (field === 'pejabat') {
+        updateData.pejabat = normalizeOrgNodes(body.pejabat);
+      } else {
+        updateData[field] =
+          typeof body[field] === 'string' ? (body[field] as string).trim() : body[field];
+      }
     }
   }
 

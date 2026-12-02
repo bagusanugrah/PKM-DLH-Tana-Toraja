@@ -3,12 +3,15 @@
 import { useEffect, useState } from 'react';
 import { Loader2, CheckCircle2, Save } from 'lucide-react';
 import { DynamicListInput } from '../../../components/DynamicListInput';
+import { OrgStructureEditor } from '../../../components/OrgStructureEditor';
+import { normalizeOrgNodes, type PejabatNode } from '../../../lib/org-structure';
 
 export default function ProfilDinasAdminPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
+  const [namaDinas, setNamaDinas] = useState('Dinas Lingkungan Hidup Kabupaten Tana Toraja');
   const [alamat, setAlamat] = useState('');
   const [jamLayanan, setJamLayanan] = useState('');
   const [telepon, setTelepon] = useState('');
@@ -22,6 +25,7 @@ export default function ProfilDinasAdminPage() {
   const [visi, setVisi] = useState('');
   const [misiList, setMisiList] = useState<string[]>(['']);
   const [tugasList, setTugasList] = useState<string[]>(['']);
+  const [pejabatNodes, setPejabatNodes] = useState<PejabatNode[]>(() => normalizeOrgNodes([]));
 
   useEffect(() => {
     fetch('/api/admin/settings')
@@ -29,6 +33,7 @@ export default function ProfilDinasAdminPage() {
       .then((json) => {
         const d = json.data;
         if (d) {
+          setNamaDinas(d.nama_dinas || 'Dinas Lingkungan Hidup Kabupaten Tana Toraja');
           setAlamat(d.alamat || '');
           setJamLayanan(d.jam_layanan || '');
           setTelepon(d.telepon || '');
@@ -44,6 +49,7 @@ export default function ProfilDinasAdminPage() {
           setTugasList(
             Array.isArray(d.tugas_pokok) && d.tugas_pokok.length > 0 ? d.tugas_pokok : ['']
           );
+          setPejabatNodes(normalizeOrgNodes(d.pejabat));
         }
       })
       .finally(() => setLoading(false));
@@ -58,6 +64,7 @@ export default function ProfilDinasAdminPage() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          nama_dinas: namaDinas,
           alamat,
           jam_layanan: jamLayanan,
           telepon,
@@ -71,6 +78,12 @@ export default function ProfilDinasAdminPage() {
           visi,
           misi: misiList.map((s) => s.trim()).filter(Boolean),
           tugas_pokok: tugasList.map((s) => s.trim()).filter(Boolean),
+          pejabat: pejabatNodes.map((p) => ({
+            ...p,
+            jabatan: p.jabatan.trim(),
+            nama: p.nama.trim(),
+            sublabel: (p.sublabel || '').trim(),
+          })),
         }),
       });
       if (res.ok) {
@@ -184,6 +197,15 @@ export default function ProfilDinasAdminPage() {
             />
           </div>
         </div>
+
+        <h2 className="text-base font-bold text-gray-900 border-b pb-2 pt-3">
+          Pimpinan, Pejabat Struktural &amp; Bagan Struktur Organisasi
+        </h2>
+        <OrgStructureEditor
+          nodes={pejabatNodes}
+          orgName={namaDinas}
+          onChange={setPejabatNodes}
+        />
 
         <div className="pt-2">
           <button

@@ -1,19 +1,13 @@
-export interface Pejabat {
-  nama: string;
-  jabatan: string;
-}
+import { DEFAULT_ORG_STRUCTURE, type PejabatNode } from '../lib/org-structure';
+
+export type Pejabat = PejabatNode;
 
 export interface ProfilData {
   tentangKami: string;
   visi: string;
   misi: string[];
   tugasPokok: string[];
-  pejabat: Pejabat[];
-  baganStruktur: {
-    gambarUrl: string;
-    altText: string;
-    pdfUrl?: string;
-  };
+  pejabat: PejabatNode[];
 }
 
 export const profilData: ProfilData = {
@@ -34,15 +28,5 @@ export const profilData: ProfilData = {
     'Penanganan pengaduan pencemaran dan kerusakan lingkungan hidup.',
     'Pemberdayaan bank sampah, TPS3R, dan edukasi pemilahan sampah warga.',
   ],
-  pejabat: [
-    { nama: 'Ir. Yulius Sampe Rante, M.Si', jabatan: 'Kepala Dinas' },
-    { nama: 'Dra. Maria Pongtiku', jabatan: 'Sekretaris Dinas' },
-    { nama: 'Markus Tandi, S.T., M.Env', jabatan: 'Kepala Bidang Pengelolaan Sampah dan Limbah B3' },
-    { nama: 'Elisabeth Rombe, S.Hut', jabatan: 'Kepala Bidang Pengendalian Pencemaran dan Kerusakan Lingkungan' },
-    { nama: 'Yohanis Salusu, S.Sos', jabatan: 'Kepala Bidang Penaatan dan Peningkatan Kapasitas Lingkungan Hidup' },
-  ],
-  baganStruktur: {
-    gambarUrl: '/images/struktur-organisasi.svg',
-    altText: 'Bagan Struktur Organisasi Dinas Lingkungan Hidup Kabupaten Tana Toraja',
-  },
+  pejabat: DEFAULT_ORG_STRUCTURE,
 };

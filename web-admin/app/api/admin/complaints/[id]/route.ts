@@ -52,7 +52,7 @@ export async function PATCH(
     .from('complaints')
     .update(updateData)
     .eq('id', params.id)
-    .select('*')
+    .select('*, citizen:citizen_users(id, nama, email, phone)')
     .single();
 
   if (error || !data) {

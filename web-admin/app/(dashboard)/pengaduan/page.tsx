@@ -41,6 +41,12 @@ interface ComplaintRow {
   resolved_at: string | null;
   email_notified: boolean;
   created_at: string;
+  citizen?: {
+    id: string;
+    nama: string;
+    email: string;
+    phone: string;
+  } | null;
 }
 
 export default function PengaduanAdminPage() {
@@ -230,6 +236,7 @@ export default function PengaduanAdminPage() {
       'Sumber',
       'Tanggal Masuk',
       'Nama Pelapor',
+      'Email Pelapor',
       'Nomor HP',
       'Jenis Masalah',
       'Kecamatan',
@@ -251,6 +258,7 @@ export default function PengaduanAdminPage() {
         r.source === 'dashboard' ? 'Akun Warga (Dashboard)' : 'Via Web (Tanpa Akun)',
         r.created_at,
         r.reporter_name,
+        r.citizen?.email || '',
         r.reporter_phone,
         r.problem_type,
         r.kecamatan,
@@ -485,6 +493,11 @@ export default function PengaduanAdminPage() {
                   <p className="text-xs text-gray-600 mt-1">
                     <strong>Pelapor:</strong> {item.reporter_name} ({item.reporter_phone})
                   </p>
+                  {item.citizen?.email && (
+                    <p className="text-xs text-gray-600">
+                      <strong>Email:</strong> {item.citizen.email}
+                    </p>
+                  )}
                   <p className="text-xs text-gray-600">
                     <strong>Lokasi:</strong> {item.kecamatan ? `Kec. ${item.kecamatan}, ` : ''}{item.location_detail}
                   </p>
@@ -569,7 +582,10 @@ export default function PengaduanAdminPage() {
                     </td>
                     <td className="px-4 py-3.5">
                       <span className="font-semibold text-gray-900 block">{item.reporter_name}</span>
-                      <span className="text-xs text-gray-600">{item.reporter_phone}</span>
+                      <span className="text-xs text-gray-600 block">{item.reporter_phone}</span>
+                      {item.citizen?.email && (
+                        <span className="text-xs text-gray-500 block">{item.citizen.email}</span>
+                      )}
                     </td>
                     <td className="px-4 py-3.5 max-w-xs">
                       <span className="font-semibold text-gray-900 block truncate">{item.problem_type}</span>
@@ -679,6 +695,22 @@ export default function PengaduanAdminPage() {
                     <span>{selected.reporter_phone}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="text-xs font-bold text-gray-500 uppercase block">Email Pelapor</span>
+                  {selected.citizen?.email ? (
+                    <a
+                      href={`mailto:${selected.citizen.email}`}
+                      className="font-semibold text-brand hover:underline inline-flex items-center gap-1"
+                    >
+                      <span>{selected.citizen.email}</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  ) : (
+                    <span className="text-xs text-gray-500">
+                      Tidak tersedia (laporan web publik tanpa akun atau akun warga telah dihapus)
+                    </span>
+                  )}
                 </div>
                 <div className="sm:col-span-2">
                   <span className="text-xs font-bold text-gray-500 uppercase block">Jenis Masalah</span>

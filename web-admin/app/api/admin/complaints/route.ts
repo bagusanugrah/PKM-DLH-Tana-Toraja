@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
 
   let query = guard.supabase
     .from('complaints')
-    .select('*', { count: 'exact' })
+    .select('*, citizen:citizen_users(id, nama, email, phone)', { count: 'exact' })
     .order('created_at', { ascending: false });
 
   if (statusFilter !== 'Semua') {

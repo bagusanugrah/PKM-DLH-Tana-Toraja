@@ -23,11 +23,14 @@ import {
   Mail,
   Send,
   KeyRound,
+  ExternalLink,
+  MapPin,
 } from 'lucide-react';
 import type { CitizenUserSession } from '../lib/citizen-auth';
 import type { ExtendedLayanan } from '../lib/services';
 import type { ServiceStepConfig } from '../lib/service-types';
 import { daftarJenisMasalah } from '../content/jenisMasalah';
+import { getValidCoordinates } from '../lib/toraja-bounds';
 import { Pagination } from './Pagination';
 import { ChatPanel } from './ChatPanel';
 import { OnlineServiceWizard } from './OnlineServiceWizard';
@@ -41,6 +44,8 @@ interface ComplaintItem {
   problem_type: string;
   kecamatan: string;
   location_detail: string;
+  location_lat: number | null;
+  location_lng: number | null;
   description: string;
   photo_url: string | null;
   status: 'Baru' | 'Diproses' | 'Selesai' | 'Ditolak';
@@ -719,6 +724,7 @@ export function CitizenDashboardClient({
               <div className="space-y-4">
                 {complaints.map((item) => {
                   const chatOpen = openChatComplaintId === item.id;
+                  const coords = getValidCoordinates(item.location_lat, item.location_lng);
                   return (
                     <div key={item.id} className="p-5 bg-white rounded-xl border border-gray-200 shadow-sm space-y-4">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -741,7 +747,24 @@ export function CitizenDashboardClient({
                           <strong>Lokasi:</strong> {item.kecamatan ? `Kec. ${item.kecamatan} — ` : ''}
                           {item.location_detail}
                         </p>
-                        <p className="text-sm text-gray-600 mt-1 whitespace-pre-line">{item.description}</p>
+                        {coords && (
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1 font-mono text-xs bg-gray-50 px-2.5 py-1 rounded border border-gray-200 text-gray-700">
+                              <MapPin className="w-3.5 h-3.5 text-brand" />
+                              {coords.lat}, {coords.lng}
+                            </span>
+                            <a
+                              href={coords.mapsUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/10 hover:bg-brand/20 text-brand text-xs font-bold transition-colors"
+                            >
+                              <span>Buka Titik di Google Maps</span>
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          </div>
+                        )}
+                        <p className="text-sm text-gray-600 mt-2 whitespace-pre-line">{item.description}</p>
                       </div>
 
                       {item.resolution_note && (

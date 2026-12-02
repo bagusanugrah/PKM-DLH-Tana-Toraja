@@ -1,7 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { Search, CheckCircle2, Clock, AlertCircle, XCircle, Loader2, FileSearch } from 'lucide-react';
+import {
+  Search,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  XCircle,
+  Loader2,
+  FileSearch,
+  MapPin,
+  ExternalLink,
+} from 'lucide-react';
+import { getValidCoordinates } from '../lib/toraja-bounds';
 
 interface TrackedComplaint {
   registrationNumber: string;
@@ -9,6 +20,8 @@ interface TrackedComplaint {
   problemType: string;
   kecamatan: string;
   locationDetail: string;
+  locationLat: number | null;
+  locationLng: number | null;
   assignedOfficer: string;
   resolutionNote: string;
   resolvedAt: string | null;
@@ -190,6 +203,27 @@ export function ComplaintTracker({ initialReg = '' }: ComplaintTrackerProps) {
                 {result.kecamatan ? `Kec. ${result.kecamatan} — ` : ''}
                 {result.locationDetail}
               </span>
+              {(() => {
+                const coords = getValidCoordinates(result.locationLat, result.locationLng);
+                if (!coords) return null;
+                return (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 font-mono text-xs bg-white px-2.5 py-1 rounded border border-gray-200 text-gray-700">
+                      <MapPin className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
+                      {coords.lat}, {coords.lng}
+                    </span>
+                    <a
+                      href={coords.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/10 hover:bg-brand/20 text-brand text-xs font-bold transition-colors"
+                    >
+                      <span>Buka Titik di Google Maps</span>
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                );
+              })()}
             </div>
             {result.assignedOfficer && (
               <div>

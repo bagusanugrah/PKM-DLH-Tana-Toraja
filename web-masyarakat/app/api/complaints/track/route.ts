@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   const { data, error } = await supabase
     .from('complaints')
     .select(
-      'registration_number, status, problem_type, kecamatan, location_detail, assigned_officer, resolution_note, resolved_at, created_at, updated_at'
+      'registration_number, status, problem_type, kecamatan, location_detail, location_lat, location_lng, assigned_officer, resolution_note, resolved_at, created_at, updated_at'
     )
     .eq('registration_number', reg)
     .maybeSingle();
@@ -49,6 +49,8 @@ export async function GET(request: NextRequest) {
     problemType: data.problem_type,
     kecamatan: data.kecamatan,
     locationDetail: data.location_detail,
+    locationLat: data.location_lat ?? null,
+    locationLng: data.location_lng ?? null,
     assignedOfficer: data.assigned_officer,
     resolutionNote: data.resolution_note,
     resolvedAt: data.resolved_at,

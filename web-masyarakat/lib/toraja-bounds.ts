@@ -42,3 +42,19 @@ export function isWithinTanaToraja(lat: number, lng: number): boolean {
   }
   return inside;
 }
+
+export function getValidCoordinates(
+  lat: unknown,
+  lng: unknown
+): { lat: number; lng: number; mapsUrl: string } | null {
+  if (lat === null || lat === undefined || lat === '') return null;
+  if (lng === null || lng === undefined || lng === '') return null;
+  const latNum = Number(lat);
+  const lngNum = Number(lng);
+  if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) return null;
+  return {
+    lat: latNum,
+    lng: lngNum,
+    mapsUrl: `https://www.google.com/maps/search/?api=1&query=${latNum},${lngNum}`,
+  };
+}

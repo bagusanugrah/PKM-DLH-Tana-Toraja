@@ -1,153 +1,65 @@
-# Panduan Pengelolaan Website Dinas Lingkungan Hidup (DLH) Kabupaten Tana Toraja
+# Panduan Pengelolaan Website & Dashboard Admin DLH Kabupaten Tana Toraja
 
-Panduan ini disusun untuk pegawai Dinas Lingkungan Hidup (DLH) Kabupaten Tana Toraja agar dapat mengelola data jadwal angkut sampah, titik lokasi peta, dan tindak lanjut pengaduan warga **tanpa perlu menulis kode pemrograman**.
+Panduan ini disusun untuk pegawai Dinas Lingkungan Hidup (DLH) Kabupaten Tana Toraja agar dapat mengelola seluruh layanan informasi publik, pengaduan masyarakat, pengajuan layanan online, jadwal angkut, peta fasilitas, FAQ, hingga backup/reset sistem **langsung dari Dashboard Admin tanpa menulis kode dan tanpa Google Form / Google Sheets / Google My Maps**.
+
+Untuk panduan cetak bergambar lengkap dengan langkah detail per tombol, silakan buka juga versi PDF pada [`User-Manual-Pegawai-DLH-Tana-Toraja.pdf`](./User-Manual-Pegawai-DLH-Tana-Toraja.pdf).
 
 ---
 
 ## 1. Mengenal Gambaran Sistem
 
-Sistem website DLH Tana Toraja dirancang sederhana dan hemat biaya dengan alur sebagai berikut:
+Sistem DLH Tana Toraja terdiri atas dua aplikasi Next.js terpisah yang terhubung ke satu proyek **Supabase** (PostgreSQL + Storage) dan **Gmail SMTP**:
 
 ```
-Warga (HP/Komputer)
-   │
-   ├─► Membaca Informasi (Jadwal & Lokasi TPS/Bank Sampah)
-   │     ▲
-   │     └─ Diambil otomatis dari Google Sheets (Jadwal) & Google My Maps (Peta)
-   │
-   └─► Mengirim Pengaduan Lingkungan (Google Form tertanam)
-         │
-         ▼
-       Google Sheets Rekap Dinas (Privat)
-         │
-         ▼
-       Pegawai DLH menerima notifikasi email & mengisi tindak lanjut (Status/Petugas/Catatan)
+Warga (HP / Komputer) ──► web-masyarakat (Portal Publik & Dashboard Warga)
+                              │
+                              ▼  (service_role di server Next.js)
+                     Supabase (PostgreSQL 16 Tabel + 3 Bucket Storage)
+                              ▲
+                              │  (Gmail SMTP: OTP, Reset Password, Notifikasi)
+Pegawai DLH ────────────► web-admin (Dashboard Admin Terautentikasi)
 ```
 
-Keunggulan sistem ini:
-1. Pegawai cukup memakai **Google Sheets** dan **Google My Maps** yang sudah biasa digunakan.
-2. Tidak ada database server rumit yang perlu dirawat.
-3. Data pelapor aman di akun resmi Google dinas dan tidak disimpan di server pihak ketiga.
+- **Web Masyarakat (`web-masyarakat`):** Diakses warga untuk membaca jadwal, peta TPS/TPS3R/Bank Sampah, layanan, profil & bagan organisasi, FAQ, mengirim pengaduan cepat tanpa login (peta geofence Tana Toraja + upload foto), atau mendaftar akun OTP guna chat 2 arah & mengajukan layanan online.
+- **Web Admin (`web-admin`):** Portal khusus pegawai DLH berisi **12 menu sidebar** untuk memproses seluruh data operasional dan keamanan sistem.
 
 ---
 
-## 2. Akun dan Akses
+## 2. Persiapan Akun Pertama Kali (`/akun`)
 
-Pengelolaan website DLH menggunakan satu Akun Google Resmi Dinas.
-
-| Akun / Layanan | Kegunaan | Pemegang Akses | Tindakan Keamanan |
-|---|---|---|---|
-| **Google Resmi DLH** (`dlh.tanatoraja@gmail.com` / akun dinas) | Mengelola Google Form, Google Sheets Rekap, Google Sheets Jadwal, dan Google My Maps | Admin / Tim Pengelola DLH | Wajib aktifkan Verifikasi 2 Langkah (2FA) & ganti kata sandi secara berkala |
-| **Hosting Website** | Tempat website berjalan | Tim Teknis / Diskominfo | Akses deployment otomatis dari GitHub |
-
-### Cara Mengganti Kata Sandi Akun Google:
-1. Masuk ke [myaccount.google.com](https://myaccount.google.com) dengan akun dinas.
-2. Pilih tab **Keamanan (Security)**.
-3. Pada bagian "Cara Anda login ke Google", pilih **Sandi**.
-4. Masukkan sandi baru yang kuat (kombinasi huruf besar, kecil, angka, dan simbol), lalu simpan.
+1. Buka Web Admin (`/login`), masuk dengan akun seed bawaan (lihat dokumentasi serah terima).
+2. Selama email masih menggunakan alamat simulasi `.local`, fitur **Ganti Password Login** dan **Lupa Password** dikunci dan notifikasi aduan masuk belum terkirim.
+3. Buka menu **Akun, Email OTP & SMTP** (`/akun`):
+   - Pada bagian **Ganti Email Admin (Wajib Verifikasi OTP)**, masukkan *Alamat Email Baru* (Gmail/email resmi aktif) dan *Konfirmasi Password Saat Ini*, lalu klik **Kirim Kode OTP ke Email Baru**.
+   - Masukkan 6 digit OTP (cek Kotak Masuk maupun folder **Spam / Junk**) lalu klik **Verifikasi & Simpan Email**.
+   - Pada bagian **Status & Uji Pengiriman Gmail SMTP (.env)**, klik **Kirim Email Uji** untuk memastikan SMTP server berjalan normal.
+   - Pada **Identitas Pengelola** ubah *Nama Admin* & *Jabatan / Peran* -> **Simpan Identitas**, lalu perbarui password pada **Ganti Password Login** -> **Perbarui Password**.
 
 ---
 
-## 3. Menindaklanjuti Laporan Pengaduan Warga
+## 3. Ringkasan Menu Operasional Harian
 
-Setiap kali warga mengisi formulir di website, laporan langsung masuk ke **Google Sheets Rekap Laporan**.
-
-### Kolom di Spreadsheet Rekap:
-- **Kolom A–G (Otomatis dari Form):**
-  - Timestamp (Waktu Lapor)
-  - Nama Pelapor
-  - Nomor HP
-  - Jenis Masalah
-  - Lokasi
-  - Uraian Masalah
-  - Persetujuan Data Pribadi
-- **Kolom H–K (Diisi Pegawai DLH):**
-  - **H — Status:** Pilih dari dropdown:
-    - `Baru` (Laporan baru masuk, belum ditindaklanjuti)
-    - `Diproses` (Petugas sedang menuju lokasi / memproses)
-    - `Selesai` (Penanganan sampah/masalah selesai)
-    - `Ditolak/Tidak ditindaklanjuti` (Bukan wewenang DLH / laporan tidak valid)
-  - **I — Petugas:** Nama pegawai atau tim lapangan yang menangani (mis. *Tim UPT Kebersihan Makale*).
-  - **J — Tanggal Selesai:** Tanggal penanganan selesai (format: YYYY-MM-DD atau DD/MM/YYYY).
-  - **K — Catatan:** Keterangan penanganan (mis. *Sampah diangkut truk armada 02 pukul 10.30 WITA*).
-- **Kolom L (No. Laporan, Otomatis):**
-  - Berisi nomor referensi otomatis seperti `DLH-202611-0001` untuk rujukan koordinasi lapangan atau WhatsApp warga.
-
-### Memantau Statistik di Tab "Ringkasan":
-Tab **Ringkasan** menyajikan grafik dan rekap otomatis:
-- Jumlah total laporan yang masuk.
-- Rekap berdasarkan status (`Baru`, `Diproses`, `Selesai`).
-- Rekap jenis masalah terbanyak.
-- Laporan berstatus `Baru` yang melebihi batas 7 hari akan **berwarna merah muda otomatis** sebagai pengingat prioritas tindak lanjut.
+| Menu Sidebar (`web-admin`) | Tugas Utama Pegawai |
+|---|---|
+| **Ringkasan** (`/`) | Pantau KPI pengaduan (*Total Pengaduan*, *Laporan Baru*, *Sedang Diproses*, *Selesai Ditangani*), ringkasan *Pengajuan Layanan Online Masyarakat*, penghitung modul aktif, *Pengaduan Terbaru*, dan *Sebaran Jenis Masalah*. Klik **Segarkan Data** untuk menarik data terkini. |
+| **Pengaduan Warga** (`/pengaduan`) | Filter status/sumber (*Akun Warga* vs *Via Web Tanpa Akun*), klik **Detail & Chat** atau **Tindak Lanjut**, lihat koordinat (**Buka Titik di Google Maps**), foto bukti, **Email Pelapor**, ubah *Status Penanganan*, *Nama Petugas Penanggung Jawab*, *Catatan Tindak Lanjut*, lalu **Simpan Tindak Lanjut**. Gunakan **Export CSV (Halaman Ini)** untuk unduh rekap, atau hapus satuan/kolektif khusus status `Selesai` / `Ditolak`. |
+| **Pengajuan Layanan** (`/pengajuan-layanan`) | Filter status (`Menunggu`, `Diproses`, `Perlu Perbaikan`, `Disetujui`, `Ditolak`) atau cari `LYN-...`. Klik **Periksa & Chat**, atur status per tahap maupun *Status Akhir Pengajuan*, isi *Catatan Petugas untuk Pemohon* (bila `Perlu Perbaikan`, warga merevisi lewat tombol *Perbaiki Data / Berkas*), klik **Simpan Keputusan**, dan unggah surat resmi di **Unggah Dokumen / Surat Hasil (Jika Disetujui)** via **Upload Surat / Dokumen Resmi (PDF/Gambar)**. Hapus kolektif berlaku khusus status `Ditolak`. |
+| **Layanan Publik** (`/layanan`) | Atur mode **Info Statis Saja** atau **Layanan Online (Full Custom)** menggunakan **Perancang Alur & Formulir Layanan Online (Custom)** (`+ Tahap Info`, `+ Tahap Formulir Custom`, `+ Tahap Status / Penerbitan`) dan opsional **Berkas / Formulir Unduhan untuk Pemohon** via **Upload Berkas** atau **Link URL**. |
+| **Jadwal Angkut** (`/jadwal`) | CRUD jadwal pengangkutan per kecamatan/wilayah. Gunakan nama hari bahasa Indonesia standar (`Senin, Rabu, Jumat` atau `Setiap Hari`) agar penanda otomatis *"Hari Ini"* (WITA) bekerja akurat. |
+| **Lokasi TPS & Bank Sampah** (`/lokasi`) | CRUD titik `TPS`, `TPS3R`, dan `Bank Sampah`. Ketuk peta **Pilih Koordinat** atau seret pin hijau (maupun ketik `Latitude`/`Longitude`), lalu **Simpan Lokasi**. |
+| **Pengumuman** (`/pengumuman`) | Buat pengumuman singkat dan centang **Tampilkan di Beranda Website Masyarakat** (maksimal 3 pengumuman aktif terbaru tampil di Beranda). |
+| **FAQ Warga** (`/faq`) | Kelola tanya-jawab dengan kategori bawaan (`Pengaduan`, `Sampah`, `Layanan`, `Umum`) atau **+ Kategori Lainnya (Custom)**, urutkan dengan panah, dan toggle lencana **Tampil di Beranda** / **Aktif**. |
+| **Profil & Kontak Dinas** (`/profil-dinas`) | Ubah alamat, jam layanan, kontak, WA + toggle tombol WhatsApp di halaman Pengaduan, **Titik Koordinat Lokasi Kantor di Peta (Custom)** (klik peta, seret pin hijau, **Pakai GPS Saat Ini**, atau **Cek di Google Maps**), visi/misi/tugas pokok, serta editor **Pimpinan, Pejabat Struktural & Bagan Struktur Organisasi** (`+ Puncak Struktur`, `Contoh DLH`, `+ Bawahan`, hierarki bebas level, garis komando/staf, warna kartu, dan pratinjau bagan SVG langsung), lalu klik **Simpan Pengaturan Dinas**. |
+| **Akun Warga Terdaftar** (`/akun-warga`) | Cari akun warga, klik **Detail** / **Detail Akun** untuk memeriksa profil & riwayat aktivitas (password tidak pernah ditampilkan), serta hapus bersih satuan/kolektif (otomatis membersihkan DB, Storage, dan me-logout warga aktif). |
+| **Backup & Reset** (`/backup-reset`) | **Download Backup (.zip)** bertanda tangan (`HMAC-SHA256` + `SHA-256`), **Pilih & Verifikasi File (.zip)** untuk Restore 2 tahap (`RESTORE BACKUP`), **Reset ke Default** (`RESET DATA DEFAULT`, wajib unduh backup pra-reset otomatis terlebih dahulu), serta **Scan File Yatim** & **Bersihkan File Yatim** untuk menjaga kebersihan 3 bucket Storage. |
 
 ---
 
-## 4. Mengubah dan Menambah Jadwal Angkut Sampah
+## 4. Pemecahan Masalah Cepat
 
-Jadwal angkut sampah pada website bersumber dari tab **Jadwal** di Google Sheets dinas.
-
-### Langkah-langkah Memperbarui Jadwal:
-1. Buka spreadsheet **Jadwal Angkut Sampah DLH**.
-2. Pastikan kolom memiliki susunan judul baris pertama:
-   `kecamatan` | `wilayah` | `hari` | `jam` | `titik_kumpul`
-3. Edit atau tambahkan baris baru sesuai jadwal dinas:
-   - **kecamatan:** Nama kecamatan (mis. *Makale*, *Rantetayo*, *Mengkendek*).
-   - **wilayah:** Kelurahan, Lembang, atau jalan (mis. *Kelurahan Bombongan*, *Lembang Gandangbatu*).
-   - **hari:** Hari pengangkutan dalam Bahasa Indonesia (mis. *Senin & Kamis*, *Selasa, Jumat*, *Setiap Hari*). Penanda "Hari ini" di website akan mendeteksi nama hari secara otomatis.
-   - **jam:** Rentang jam pengambilan sampah (mis. *06.00–08.30 WITA*).
-   - **titik_kumpul:** Lokasi pengumpulan (mis. *Depan ruko Jalan Pongtiku*, *Bak penampungan depan posyandu*).
-4. Setelah mengedit di Google Sheets, perubahan akan muncul otomatis di website maksimal dalam **5 menit** (karena proses pembaruan berkala cache).
-
-### Memastikan Spreadsheet Sudah "Publish to web" (Khusus Tab Jadwal):
-1. Klik menu **File** > **Bagikan (Share)** > **Publikasikan ke web (Publish to web)**.
-2. Pada pilihan lembar, pilih tab **Jadwal** (JANGAN pilih seluruh dokumen / jangan pilih tab laporan pengaduan!).
-3. Pilih format **Nilai yang dipisahkan koma (.csv)**.
-4. Klik **Publikasikan**.
-
----
-
-## 5. Mengubah Titik TPS dan Bank Sampah di Google My Maps
-
-Daftar lokasi dan peta interaktif pada website terhubung langsung dengan **Google My Maps DLH Tana Toraja**.
-
-### Aturan dan Format Layer Peta (Sangat Penting):
-Agar website dapat membaca dan mengelompokkan lokasi dengan benar, buat 3 layer dengan nama tepat berikut:
-1. `TPS` (Tempat Pembuangan Sementara)
-2. `TPS3R` (Tempat Pengolahan Sampah 3R)
-3. `Bank Sampah` (Bank Sampah Unit / Induk)
-
-*(Catatan: Kantor DLH dapat diletakkan di layer terpisah bernama `Kantor DLH`)*.
-
-### Format Keterangan Titik (Placemark):
-Setiap titik yang ditambahkan di My Maps harus mengisi judul dan deskripsi dengan format berikut:
-- **Judul Titik:** Nama Lokasi (contoh: *TPS Pasar Sentral Makale*, *Bank Sampah Sejahtera Pantan*)
-- **Deskripsi Titik:** Tulis persis 2 baris:
-  ```
-  Alamat: Jl. Pasar Baru No. 12, Makale
-  Jam buka: 06.00–18.00 WITA
-  ```
-
-### Memastikan Peta Dapat Dilihat Publik:
-1. Di Google My Maps, klik tombol **Bagikan (Share)**.
-2. Pastikan izin akses diatur ke **"Siapa saja yang memiliki link dapat melihat" (Anyone with the link can view)**.
-3. Jika status masih privat, peta tidak akan muncul di website.
-
----
-
-## 6. Pemecahan Masalah Umum (Troubleshooting)
-
-| Masalah | Kemungkinan Penyebab | Cara Mengatasi |
-|---|---|---|
-| Jadwal di website belum berubah setelah diedit di Sheets | Cache website masih menyimpan versi sebelumnya (berlaku 5 menit) | Tunggu 5 menit, lalu muat ulang (*refresh*) halaman Informasi di browser. Periksa juga apakah judul kolom di Sheets berubah secara tidak sengaja. |
-| Peta atau daftar lokasi tidak muncul | Pengaturan berbagi My Maps berubah menjadi privat atau ID peta salah | Periksa tombol Bagikan di Google My Maps, pastikan disetel ke "Siapa saja yang memiliki link dapat melihat". |
-| Email notifikasi laporan baru tidak masuk | Notifikasi belum diaktifkan di Google Form/Sheets atau masuk ke folder Spam | Buka Google Sheets > Alat (Tools) > Aturan Notifikasi (Notification rules) > Centang "Pengguna mengirim formulir", pilih kirim email berkala/langsung. Cek folder Spam di Gmail. |
-| Tampilan website tampak bergeser di HP | Teks pada tabel terlalu panjang tanpa spasi | Periksa teks titik kumpul di jadwal, hindari penulisan kata bersambung tanpa spasi. |
-
----
-
-## 7. Bantuan dan Kontak Dukungan Teknis
-
-Jika terdapat kendala teknis lebih lanjut yang tidak tercakup dalam panduan ini, hubungi:
-- **Dinas Komunikasi dan Informatika (Diskominfo) Kabupaten Tana Toraja**
-- **Tim Pengembang PKM DLH Tana Toraja**
-  - Email Dukungan: `dlh@tanatorajakab.go.id` / kontak perwakilan tim pengembang.
+| Kendala | Solusi |
+|---|---|
+| Kode OTP atau reset password belum terlihat | Periksa folder **Spam / Junk / Promosi**. Admin dapat menguji pengiriman di `/akun` via **Kirim Email Uji**. |
+| Data terbaru belum muncul | Klik tombol **Segarkan Data** (tersedia di Admin maupun tab Dashboard Warga). Panel chat aktif otomatis menyinkronkan pesan tiap **6 detik** saat terbuka. |
+| Tiba-tiba keluar ke halaman Login | Perilaku keamanan normal setelah **Restore Backup**, **Reset ke Default**, atau akun warga baru dihapus admin. |
+| File `.zip` backup ditolak saat Restore | Pastikan memakai file `.zip` asli hasil **Download Backup (.zip)** dari proyek Supabase yang sama tanpa mengekstrak atau mengubah isi arsip (`manifest.json`, `data.json`, `SIGNATURE.sig`, `storage/`). |

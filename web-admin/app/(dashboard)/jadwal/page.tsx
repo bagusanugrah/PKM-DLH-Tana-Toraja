@@ -11,6 +11,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { AnalogTimeRangePicker } from '../../../components/AnalogTimeRangePicker';
+import { HariSelectField } from '../../../components/HariSelectField';
 import {
   CUSTOM_HARI_VALUE,
   DAYS_ORDER,
@@ -373,65 +374,19 @@ export default function JadwalAdminPage() {
               </div>
 
               {/* Hari Angkut Dropdown + Multi-day Custom Selector */}
-              <div className="space-y-2">
-                <label
-                  htmlFor="hari-angkut-select"
-                  className="block text-sm font-bold text-gray-800"
-                >
-                  Hari Angkut
-                </label>
-                <select
-                  id="hari-angkut-select"
-                  value={hariSelect}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setHariSelect(next);
-                    if (next !== CUSTOM_HARI_VALUE) {
-                      setCustomDays(parseDaysFromHariString(next));
-                    }
-                  }}
-                  className="w-full px-3 py-2.5 rounded-lg border border-gray-300 bg-white text-sm min-h-11"
-                >
-                  {HARI_PRESET_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                  <option value={CUSTOM_HARI_VALUE}>
-                    + Pilih Kombinasi Hari Lainnya...
-                  </option>
-                </select>
-
-                {hariSelect === CUSTOM_HARI_VALUE && (
-                  <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
-                    <div className="flex flex-wrap gap-1.5">
-                      {DAYS_ORDER.map((day) => {
-                        const picked = customDays.includes(day);
-                        return (
-                          <button
-                            key={day}
-                            type="button"
-                            onClick={() => toggleCustomDay(day)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
-                              picked
-                                ? 'bg-brand border-brand text-white shadow-sm'
-                                : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-100'
-                            }`}
-                          >
-                            {day}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <p className="text-xs text-gray-600">
-                      Format tersimpan:{' '}
-                      <strong className="text-gray-900">
-                        {resolvedHari || 'Belum ada hari dipilih'}
-                      </strong>
-                    </p>
-                  </div>
-                )}
-              </div>
+              <HariSelectField
+                id="hari-angkut-select"
+                label="Hari Angkut"
+                options={HARI_PRESET_OPTIONS}
+                selectedValue={hariSelect}
+                onSelectValue={(next, nextCustom) => {
+                  setHariSelect(next);
+                  if (nextCustom) setCustomDays(nextCustom);
+                }}
+                customDays={customDays}
+                onToggleCustomDay={toggleCustomDay}
+                previewText={resolvedHari}
+              />
 
               {/* Jam Pengangkutan Analog Clock Range Selector */}
               <div className="space-y-1.5">

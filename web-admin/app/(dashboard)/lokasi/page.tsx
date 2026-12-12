@@ -2,7 +2,30 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2, Loader2, X, CheckCircle2, MapPin } from 'lucide-react';
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Loader2,
+  X,
+  CheckCircle2,
+  MapPin,
+  AlertCircle,
+} from 'lucide-react';
+import { AnalogTimeRangePicker } from '../../../components/AnalogTimeRangePicker';
+import { HariSelectField } from '../../../components/HariSelectField';
+import {
+  CUSTOM_HARI_VALUE,
+  DAYS_ORDER,
+  EVERYDAY_VALUE,
+  OPERATIONAL_HARI_OPTIONS,
+  formatLocationJamBuka,
+  isValidTimeRange,
+  parseLocationJamBuka,
+  resolveOperationalDaySelection,
+  type DayName,
+  type TimeRangeValue,
+} from '../../../lib/schedule-format';
 
 const LocationPickerMap = dynamic(() => import('../../../components/LocationPickerMap'), {
   ssr: false,
@@ -33,11 +56,19 @@ export default function LokasiAdminPage() {
   const [nama, setNama] = useState('');
   const [jenis, setJenis] = useState<LocationRow['jenis']>('TPS');
   const [alamat, setAlamat] = useState('');
-  const [jamBuka, setJamBuka] = useState('');
+  const [hariSelect, setHariSelect] = useState<string>(EVERYDAY_VALUE);
+  const [customDays, setCustomDays] = useState<DayName[]>([...DAYS_ORDER]);
+  const [timeRange, setTimeRange] = useState<TimeRangeValue>({
+    startHour: 6,
+    startMinute: 0,
+    endHour: 18,
+    endMinute: 0,
+  });
   const [lat, setLat] = useState(-3.1032);
   const [lng, setLng] = useState(119.8517);
   const [active, setActive] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const load = async () => {
@@ -55,15 +86,29 @@ export default function LokasiAdminPage() {
     load();
   }, []);
 
+  const resolvedHariLabel = resolveOperationalDaySelection(hariSelect, customDays);
+  const resolvedJamBuka = formatLocationJamBuka(hariSelect, customDays, timeRange);
+
+  const toggleCustomDay = (day: DayName) => {
+    setCustomDays((prev) => {
+      const exists = prev.includes(day);
+      const next = exists ? prev.filter((d) => d !== day) : [...prev, day];
+      return DAYS_ORDER.filter((d) => next.includes(d));
+    });
+  };
+
   const openNew = () => {
     setEditing(null);
     setNama('');
     setJenis('TPS');
     setAlamat('');
-    setJamBuka('06.00–18.00 WITA');
+    setHariSelect(EVERYDAY_VALUE);
+    setCustomDays([...DAYS_ORDER]);
+    setTimeRange({ startHour: 6, startMinute: 0, endHour: 18, endMinute: 0 });
     setLat(-3.1032);
     setLng(119.8517);
     setActive(true);
+    setFormError(null);
     setModalOpen(true);
   };
 
@@ -72,22 +117,38 @@ export default function LokasiAdminPage() {
     setNama(row.nama);
     setJenis(row.jenis);
     setAlamat(row.alamat);
-    setJamBuka(row.jam_buka);
+    const parsed = parseLocationJamBuka(row.jam_buka);
+    setHariSelect(parsed.hariSelect);
+    setCustomDays(parsed.customDays);
+    setTimeRange(parsed.timeRange);
     setLat(row.lat);
     setLng(row.lng);
     setActive(row.active);
+    setFormError(null);
     setModalOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
+
+    if (hariSelect === CUSTOM_HARI_VALUE && customDays.length === 0) {
+      setFormError('Pilih minimal 1 hari operasional fasilitas.');
+      return;
+    }
+
+    if (!isValidTimeRange(timeRange)) {
+      setFormError('Jam selesai operasional harus lebih akhir daripada jam mulai.');
+      return;
+    }
+
     setSaving(true);
     try {
       const payload = {
         nama,
         jenis,
         alamat,
-        jam_buka: jamBuka,
+        jam_buka: resolvedJamBuka,
         lat,
         lng,
         active,
@@ -100,11 +161,14 @@ export default function LokasiAdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      const json = await res.json().catch(() => ({}));
       if (res.ok) {
         setModalOpen(false);
         setToast(editing ? 'Titik lokasi berhasil diperbarui.' : 'Titik lokasi baru ditambahkan.');
         setTimeout(() => setToast(null), 3000);
         await load();
+      } else {
+        setFormError(json.error || 'Gagal menyimpan titik lokasi.');
       }
     } finally {
       setSaving(false);
@@ -214,6 +278,16 @@ export default function LokasiAdminPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              {formError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs font-semibold text-red-800 flex items-center gap-2"
+                >
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-bold text-gray-800 mb-1">Nama Lokasi</label>
@@ -252,16 +326,36 @@ export default function LokasiAdminPage() {
                 />
               </div>
 
-              <div>
-                <label className="block text-sm font-bold text-gray-800 mb-1">Jam Operasional</label>
-                <input
-                  type="text"
-                  required
-                  value={jamBuka}
-                  onChange={(e) => setJamBuka(e.target.value)}
-                  placeholder="06.00–18.00 WITA"
-                  className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11"
+              <div className="p-4 rounded-xl bg-gray-50/70 border border-gray-200 space-y-3">
+                <HariSelectField
+                  id="lokasi-hari-select"
+                  label="Hari Operasional"
+                  options={OPERATIONAL_HARI_OPTIONS}
+                  selectedValue={hariSelect}
+                  onSelectValue={(next, nextCustom) => {
+                    setHariSelect(next);
+                    if (next === EVERYDAY_VALUE) {
+                      setCustomDays([...DAYS_ORDER]);
+                    } else if (nextCustom) {
+                      setCustomDays(nextCustom);
+                    }
+                  }}
+                  customDays={customDays}
+                  onToggleCustomDay={toggleCustomDay}
+                  previewText={
+                    resolvedHariLabel === EVERYDAY_VALUE ? 'Setiap Hari' : resolvedHariLabel
+                  }
                 />
+
+                <div className="space-y-1.5">
+                  <label className="block text-sm font-bold text-gray-800">Jam Operasional</label>
+                  <AnalogTimeRangePicker value={timeRange} onChange={setTimeRange} />
+                </div>
+
+                <p className="text-xs text-gray-600">
+                  Hasil teks tampil:{' '}
+                  <strong className="font-mono text-gray-900">{resolvedJamBuka}</strong>
+                </p>
               </div>
 
               <div className="space-y-2">

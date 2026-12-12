@@ -11,9 +11,23 @@ import {
   ExternalLink,
   AlertCircle,
 } from 'lucide-react';
+import { AnalogTimeRangePicker } from '../../../components/AnalogTimeRangePicker';
 import { DynamicListInput } from '../../../components/DynamicListInput';
+import { HariSelectField } from '../../../components/HariSelectField';
 import { OrgStructureEditor } from '../../../components/OrgStructureEditor';
 import { normalizeOrgNodes, type PejabatNode } from '../../../lib/org-structure';
+import {
+  CUSTOM_HARI_VALUE,
+  DAYS_ORDER,
+  EVERYDAY_VALUE,
+  OPERATIONAL_HARI_OPTIONS,
+  formatOfficeJamLayanan,
+  isValidTimeRange,
+  parseOfficeJamLayanan,
+  resolveOperationalDaySelection,
+  type DayName,
+  type TimeRangeValue,
+} from '../../../lib/schedule-format';
 
 const LocationPickerMap = dynamic(
   () => import('../../../components/LocationPickerMap'),
@@ -38,7 +52,20 @@ export default function ProfilDinasAdminPage() {
   const [kantorLat, setKantorLat] = useState(-3.1032);
   const [kantorLng, setKantorLng] = useState(119.8517);
   const [gpsLoading, setGpsLoading] = useState(false);
-  const [jamLayanan, setJamLayanan] = useState('');
+  const [hariLayananSelect, setHariLayananSelect] = useState<string>('Senin–Jumat');
+  const [hariLayananCustom, setHariLayananCustom] = useState<DayName[]>([
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+  ]);
+  const [jamLayananRange, setJamLayananRange] = useState<TimeRangeValue>({
+    startHour: 8,
+    startMinute: 0,
+    endHour: 16,
+    endMinute: 0,
+  });
   const [telepon, setTelepon] = useState('');
   const [emailPublik, setEmailPublik] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
@@ -62,7 +89,10 @@ export default function ProfilDinasAdminPage() {
           setAlamat(d.alamat || '');
           setKantorLat(Number.isFinite(Number(d.kantor_lat)) ? Number(d.kantor_lat) : -3.1032);
           setKantorLng(Number.isFinite(Number(d.kantor_lng)) ? Number(d.kantor_lng) : 119.8517);
-          setJamLayanan(d.jam_layanan || '');
+          const parsedJam = parseOfficeJamLayanan(d.jam_layanan || '');
+          setHariLayananSelect(parsedJam.hariSelect);
+          setHariLayananCustom(parsedJam.customDays);
+          setJamLayananRange(parsedJam.timeRange);
           setTelepon(d.telepon || '');
           setEmailPublik(d.email_publik || '');
           setWhatsapp(d.whatsapp || '');
@@ -103,11 +133,40 @@ export default function ProfilDinasAdminPage() {
     );
   };
 
+  const resolvedHariLayananLabel = resolveOperationalDaySelection(
+    hariLayananSelect,
+    hariLayananCustom
+  );
+  const resolvedJamLayanan = formatOfficeJamLayanan(
+    hariLayananSelect,
+    hariLayananCustom,
+    jamLayananRange
+  );
+
+  const toggleCustomHariLayanan = (day: DayName) => {
+    setHariLayananCustom((prev) => {
+      const exists = prev.includes(day);
+      const next = exists ? prev.filter((d) => d !== day) : [...prev, day];
+      return DAYS_ORDER.filter((d) => next.includes(d));
+    });
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setToast(null);
     setErrorMsg(null);
+
+    if (hariLayananSelect === CUSTOM_HARI_VALUE && hariLayananCustom.length === 0) {
+      setErrorMsg('Pilih minimal 1 hari layanan kantor.');
+      return;
+    }
+
+    if (!isValidTimeRange(jamLayananRange)) {
+      setErrorMsg('Jam selesai layanan kantor harus lebih akhir daripada jam mulai.');
+      return;
+    }
+
+    setSaving(true);
     try {
       const res = await fetch('/api/admin/settings', {
         method: 'PATCH',
@@ -117,7 +176,7 @@ export default function ProfilDinasAdminPage() {
           alamat,
           kantor_lat: kantorLat,
           kantor_lng: kantorLng,
-          jam_layanan: jamLayanan,
+          jam_layanan: resolvedJamLayanan,
           telepon,
           email_publik: emailPublik,
           whatsapp,
@@ -189,9 +248,40 @@ export default function ProfilDinasAdminPage() {
             <label className="block text-sm font-bold text-gray-800 mb-1">Alamat Kantor</label>
             <input type="text" required value={alamat} onChange={(e) => setAlamat(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
           </div>
-          <div>
-            <label className="block text-sm font-bold text-gray-800 mb-1">Jam Layanan</label>
-            <input type="text" required value={jamLayanan} onChange={(e) => setJamLayanan(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+          <div className="sm:col-span-2 p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              <HariSelectField
+                id="profil-hari-layanan-select"
+                label="Hari Layanan Kantor"
+                options={OPERATIONAL_HARI_OPTIONS}
+                selectedValue={hariLayananSelect}
+                onSelectValue={(next, nextCustom) => {
+                  setHariLayananSelect(next);
+                  if (next === EVERYDAY_VALUE) {
+                    setHariLayananCustom([...DAYS_ORDER]);
+                  } else if (nextCustom) {
+                    setHariLayananCustom(nextCustom);
+                  }
+                }}
+                customDays={hariLayananCustom}
+                onToggleCustomDay={toggleCustomHariLayanan}
+                previewText={
+                  resolvedHariLayananLabel === EVERYDAY_VALUE
+                    ? 'Setiap Hari'
+                    : resolvedHariLayananLabel
+                }
+              />
+
+              <div className="space-y-1.5">
+                <label className="block text-sm font-bold text-gray-800">Jam Layanan Kantor</label>
+                <AnalogTimeRangePicker value={jamLayananRange} onChange={setJamLayananRange} />
+              </div>
+            </div>
+
+            <p className="text-xs text-gray-600">
+              Format tampil di Web Masyarakat:{' '}
+              <strong className="font-mono text-gray-900">{resolvedJamLayanan}</strong>
+            </p>
           </div>
           <div>
             <label className="block text-sm font-bold text-gray-800 mb-1">Telepon Kantor</label>

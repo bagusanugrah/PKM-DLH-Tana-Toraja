@@ -10,6 +10,19 @@ import {
   type ServiceFormFile,
   type ServiceStepConfig,
 } from '../../../lib/service-types';
+import {
+  BIAYA_MODE_OPTIONS,
+  CUSTOM_LAMA_VALUE,
+  LAMA_PROSES_PRESETS,
+  LAMA_UNIT_OPTIONS,
+  formatBiayaValue,
+  formatLamaProsesValue,
+  formatRupiahDigits,
+  parseBiayaValue,
+  parseLamaProsesValue,
+  type BiayaMode,
+  type LamaUnit,
+} from '../../../lib/service-format';
 
 interface ServiceRow {
   id: string;
@@ -40,8 +53,11 @@ export default function LayananAdminPage() {
   const [deskripsi, setDeskripsi] = useState('');
   const [syaratList, setSyaratList] = useState<string[]>(['']);
   const [alurList, setAlurList] = useState<string[]>(['']);
-  const [biaya, setBiaya] = useState('');
-  const [lamaProses, setLamaProses] = useState('');
+  const [biayaMode, setBiayaMode] = useState<BiayaMode>('gratis');
+  const [biayaAmount, setBiayaAmount] = useState('');
+  const [lamaPreset, setLamaPreset] = useState('3 hari kerja');
+  const [lamaCustomCount, setLamaCustomCount] = useState('3');
+  const [lamaCustomUnit, setLamaCustomUnit] = useState<LamaUnit>('hari kerja');
   const [tempat, setTempat] = useState('');
   const [formulirFiles, setFormulirFiles] = useState<ServiceFormFile[]>([]);
 
@@ -101,6 +117,13 @@ export default function LayananAdminPage() {
     load();
   }, []);
 
+  const resolvedBiaya = formatBiayaValue(biayaMode, biayaAmount);
+  const resolvedLamaProses = formatLamaProsesValue(
+    lamaPreset,
+    lamaCustomCount,
+    lamaCustomUnit
+  );
+
   const openNew = () => {
     unsavedFormulirUrlsRef.current.clear();
     setEditing(null);
@@ -108,8 +131,11 @@ export default function LayananAdminPage() {
     setDeskripsi('');
     setSyaratList(['']);
     setAlurList(['']);
-    setBiaya('Gratis');
-    setLamaProses('3 hari kerja');
+    setBiayaMode('gratis');
+    setBiayaAmount('');
+    setLamaPreset('3 hari kerja');
+    setLamaCustomCount('3');
+    setLamaCustomUnit('hari kerja');
     setTempat('Loket Pelayanan DLH Tana Toraja');
     setFormulirFiles([]);
     setServiceMode('static');
@@ -127,8 +153,16 @@ export default function LayananAdminPage() {
     setDeskripsi(row.deskripsi);
     setSyaratList(Array.isArray(row.syarat) && row.syarat.length > 0 ? row.syarat : ['']);
     setAlurList(Array.isArray(row.alur) && row.alur.length > 0 ? row.alur : ['']);
-    setBiaya(row.biaya);
-    setLamaProses(row.lama_proses);
+
+    const parsedBiaya = parseBiayaValue(row.biaya);
+    setBiayaMode(parsedBiaya.mode);
+    setBiayaAmount(parsedBiaya.amountDigits);
+
+    const parsedLama = parseLamaProsesValue(row.lama_proses);
+    setLamaPreset(parsedLama.preset);
+    setLamaCustomCount(parsedLama.customCount);
+    setLamaCustomUnit(parsedLama.customUnit);
+
     setTempat(row.tempat);
     setFormulirFiles(
       normalizeServiceFormulirFiles(row.formulir_files, row.formulir_url, row.formulir_nama)
@@ -143,8 +177,24 @@ export default function LayananAdminPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setFormError(null);
+
+    if (biayaMode === 'paid' && (!biayaAmount || Number(biayaAmount) <= 0)) {
+      setFormError('Masukkan nominal tarif biaya dalam angka lebih dari Rp 0.');
+      return;
+    }
+
+    if (!resolvedBiaya) {
+      setFormError('Pilih atau lengkapi biaya layanan terlebih dahulu.');
+      return;
+    }
+
+    if (!resolvedLamaProses) {
+      setFormError('Lama proses wajib diisi minimal 1.');
+      return;
+    }
+
+    setSaving(true);
     try {
       const cleanedFiles = formulirFiles
         .map((f) => ({
@@ -159,8 +209,8 @@ export default function LayananAdminPage() {
         deskripsi,
         syarat: syaratList.map((s) => s.trim()).filter(Boolean),
         alur: alurList.map((s) => s.trim()).filter(Boolean),
-        biaya,
-        lama_proses: lamaProses,
+        biaya: resolvedBiaya,
+        lama_proses: resolvedLamaProses,
         tempat,
         formulir_files: cleanedFiles,
         formulir_url: cleanedFiles[0]?.url || null,
@@ -369,14 +419,113 @@ export default function LayananAdminPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-bold text-gray-800 mb-1">Biaya</label>
-                    <input type="text" required value={biaya} onChange={(e) => setBiaya(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                  {/* Biaya Layanan Terstandar */}
+                  <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-2.5">
+                    <label
+                      htmlFor="layanan-biaya-select"
+                      className="block text-sm font-bold text-gray-800"
+                    >
+                      Biaya Layanan
+                    </label>
+                    <select
+                      id="layanan-biaya-select"
+                      value={biayaMode}
+                      onChange={(e) => setBiayaMode(e.target.value as BiayaMode)}
+                      className="w-full px-3 py-2.5 rounded-lg border border-gray-300 bg-white text-sm min-h-11"
+                    >
+                      {BIAYA_MODE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+
+                    {biayaMode === 'paid' && (
+                      <div className="flex items-stretch rounded-lg border border-gray-300 bg-white overflow-hidden focus-within:ring-2 focus-within:ring-brand/25 focus-within:border-brand min-h-11">
+                        <span className="px-3 bg-gray-100 border-r border-gray-300 text-sm font-extrabold text-gray-800 flex items-center select-none">
+                          Rp
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          required
+                          value={formatRupiahDigits(biayaAmount)}
+                          onChange={(e) =>
+                            setBiayaAmount(
+                              e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 12)
+                            )
+                          }
+                          placeholder="50.000"
+                          aria-label="Nominal biaya dalam Rupiah"
+                          className="flex-1 min-w-0 px-3 py-2.5 text-sm font-mono font-bold text-gray-900 focus:outline-none"
+                        />
+                      </div>
+                    )}
+
+                    <p className="text-[11px] text-gray-600">
+                      Tampil: <strong className="text-gray-900">{resolvedBiaya || '-'}</strong>
+                    </p>
                   </div>
-                  <div>
-                    <label className="block text-sm font-bold text-gray-800 mb-1">Lama Proses</label>
-                    <input type="text" required value={lamaProses} onChange={(e) => setLamaProses(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+
+                  {/* Lama Proses Terstandar */}
+                  <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-2.5">
+                    <label
+                      htmlFor="layanan-lama-select"
+                      className="block text-sm font-bold text-gray-800"
+                    >
+                      Lama Proses
+                    </label>
+                    <select
+                      id="layanan-lama-select"
+                      value={lamaPreset}
+                      onChange={(e) => setLamaPreset(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-lg border border-gray-300 bg-white text-sm min-h-11"
+                    >
+                      {LAMA_PROSES_PRESETS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                      <option value={CUSTOM_LAMA_VALUE}>
+                        + Atur Angka &amp; Satuan Lainnya...
+                      </option>
+                    </select>
+
+                    {lamaPreset === CUSTOM_LAMA_VALUE && (
+                      <div className="grid grid-cols-[100px_1fr] gap-2">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          required
+                          value={lamaCustomCount}
+                          onChange={(e) =>
+                            setLamaCustomCount(
+                              e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 3)
+                            )
+                          }
+                          placeholder="3"
+                          aria-label="Jumlah angka lama proses"
+                          className="px-3 py-2.5 rounded-lg border border-gray-300 bg-white text-sm font-mono font-bold text-center min-h-11"
+                        />
+                        <select
+                          value={lamaCustomUnit}
+                          onChange={(e) => setLamaCustomUnit(e.target.value as LamaUnit)}
+                          aria-label="Satuan lama proses"
+                          className="px-3 py-2.5 rounded-lg border border-gray-300 bg-white text-sm min-h-11"
+                        >
+                          {LAMA_UNIT_OPTIONS.map((u) => (
+                            <option key={u} value={u}>
+                              {u}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    <p className="text-[11px] text-gray-600">
+                      Tampil: <strong className="text-gray-900">{resolvedLamaProses || '-'}</strong>
+                    </p>
                   </div>
                 </div>
                 <div>

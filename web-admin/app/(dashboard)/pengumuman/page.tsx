@@ -1,7 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2, Loader2, X, CheckCircle2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Loader2, X, CheckCircle2, AlertCircle } from 'lucide-react';
+import {
+  IndonesianDatePicker,
+  formatIndonesianDate,
+  getTodayWitaDateParts,
+  parseIndonesianDate,
+} from '../../../components/IndonesianDatePicker';
 
 interface AnnouncementRow {
   id: string;
@@ -22,6 +28,7 @@ export default function PengumumanAdminPage() {
   const [tanggal, setTanggal] = useState('');
   const [active, setActive] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const load = async () => {
@@ -43,12 +50,9 @@ export default function PengumumanAdminPage() {
     setEditing(null);
     setJudul('');
     setIsi('');
-    setTanggal(
-      new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Makassar' }).format(
-        new Date()
-      )
-    );
+    setTanggal(formatIndonesianDate(getTodayWitaDateParts()));
     setActive(true);
+    setFormError(null);
     setModalOpen(true);
   };
 
@@ -56,13 +60,15 @@ export default function PengumumanAdminPage() {
     setEditing(row);
     setJudul(row.judul);
     setIsi(row.isi);
-    setTanggal(row.tanggal);
+    setTanggal(formatIndonesianDate(parseIndonesianDate(row.tanggal)));
     setActive(row.active);
+    setFormError(null);
     setModalOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     setSaving(true);
     try {
       const url = editing ? `/api/admin/announcements/${editing.id}` : '/api/admin/announcements';
@@ -72,11 +78,14 @@ export default function PengumumanAdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ judul, isi, tanggal, active }),
       });
+      const json = await res.json().catch(() => ({}));
       if (res.ok) {
         setModalOpen(false);
         setToast(editing ? 'Pengumuman diperbarui.' : 'Pengumuman baru dipublikasikan.');
         setTimeout(() => setToast(null), 3000);
         await load();
+      } else {
+        setFormError(json.error || 'Gagal menyimpan pengumuman.');
       }
     } finally {
       setSaving(false);
@@ -163,9 +172,9 @@ export default function PengumumanAdminPage() {
       )}
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-gray-200">
-            <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-gray-200">
+            <div className="sticky top-0 bg-white px-6 py-4 border-b border-gray-200 flex items-center justify-between z-10">
               <h2 className="text-lg font-extrabold text-gray-900">
                 {editing ? 'Edit Pengumuman' : 'Buat Pengumuman Baru'}
               </h2>
@@ -174,15 +183,19 @@ export default function PengumumanAdminPage() {
               </button>
             </div>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              {formError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs font-semibold text-red-800 flex items-center gap-2"
+                >
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
               <div>
                 <label className="block text-sm font-bold text-gray-800 mb-1">Tanggal Tampil</label>
-                <input
-                  type="text"
-                  required
-                  value={tanggal}
-                  onChange={(e) => setTanggal(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11"
-                />
+                <IndonesianDatePicker value={tanggal} onChange={setTanggal} />
               </div>
               <div>
                 <label className="block text-sm font-bold text-gray-800 mb-1">Judul Pengumuman</label>

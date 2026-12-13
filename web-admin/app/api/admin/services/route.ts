@@ -6,6 +6,7 @@ import {
   type ServiceFormFile,
   type ServiceStepConfig,
 } from '../../../../lib/service-types';
+import { ONLINE_SERVICE_TEMPAT } from '../../../../lib/service-format';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,8 +65,9 @@ export async function POST(request: NextRequest) {
   const deskripsi = (body.deskripsi || '').trim();
   const biaya = (body.biaya || '').trim();
   const lama_proses = (body.lama_proses || '').trim();
-  const tempat = (body.tempat || '').trim();
   const service_mode = body.service_mode === 'online' ? 'online' : 'static';
+  const tempat =
+    service_mode === 'online' ? ONLINE_SERVICE_TEMPAT : (body.tempat || '').trim();
 
   if (!nama || !deskripsi || !biaya || !lama_proses || !tempat) {
     return NextResponse.json(

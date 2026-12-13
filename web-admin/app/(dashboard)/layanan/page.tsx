@@ -15,6 +15,7 @@ import {
   CUSTOM_LAMA_VALUE,
   LAMA_PROSES_PRESETS,
   LAMA_UNIT_OPTIONS,
+  ONLINE_SERVICE_TEMPAT,
   formatBiayaValue,
   formatLamaProsesValue,
   formatRupiahDigits,
@@ -163,7 +164,12 @@ export default function LayananAdminPage() {
     setLamaCustomCount(parsedLama.customCount);
     setLamaCustomUnit(parsedLama.customUnit);
 
-    setTempat(row.tempat);
+    setTempat(
+      row.service_mode === 'online' &&
+        (!row.tempat || row.tempat.toLowerCase().startsWith('online'))
+        ? 'Loket Pelayanan DLH Tana Toraja'
+        : row.tempat
+    );
     setFormulirFiles(
       normalizeServiceFormulirFiles(row.formulir_files, row.formulir_url, row.formulir_nama)
     );
@@ -194,6 +200,14 @@ export default function LayananAdminPage() {
       return;
     }
 
+    const resolvedTempat =
+      serviceMode === 'online' ? ONLINE_SERVICE_TEMPAT : tempat.trim();
+
+    if (serviceMode === 'static' && !resolvedTempat) {
+      setFormError('Tempat pengajuan wajib diisi untuk layanan info statis.');
+      return;
+    }
+
     setSaving(true);
     try {
       const cleanedFiles = formulirFiles
@@ -211,7 +225,7 @@ export default function LayananAdminPage() {
         alur: alurList.map((s) => s.trim()).filter(Boolean),
         biaya: resolvedBiaya,
         lama_proses: resolvedLamaProses,
-        tempat,
+        tempat: resolvedTempat,
         formulir_files: cleanedFiles,
         formulir_url: cleanedFiles[0]?.url || null,
         formulir_nama: cleanedFiles[0]?.label || null,
@@ -528,10 +542,33 @@ export default function LayananAdminPage() {
                     </p>
                   </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-1">Tempat Pengajuan</label>
-                  <input type="text" required value={tempat} onChange={(e) => setTempat(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
-                </div>
+                {serviceMode === 'static' ? (
+                  <div>
+                    <label className="block text-sm font-bold text-gray-800 mb-1">
+                      Tempat Pengajuan
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={tempat}
+                      onChange={(e) => setTempat(e.target.value)}
+                      placeholder="Contoh: Loket Pelayanan DLH Tana Toraja"
+                      className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11"
+                    />
+                  </div>
+                ) : (
+                  <div className="p-3.5 rounded-xl bg-brand-surface border border-brand/20 flex items-center justify-between gap-3">
+                    <div>
+                      <span className="block text-xs font-extrabold uppercase tracking-wider text-brand">
+                        Tempat Pengajuan (Otomatis Online)
+                      </span>
+                      <span className="text-sm font-bold text-gray-900 mt-0.5 block">
+                        {ONLINE_SERVICE_TEMPAT}
+                      </span>
+                    </div>
+                    <Globe className="w-5 h-5 text-brand shrink-0" aria-hidden="true" />
+                  </div>
+                )}
                 <ServiceFormulirUploader
                   files={formulirFiles}
                   onChange={setFormulirFiles}

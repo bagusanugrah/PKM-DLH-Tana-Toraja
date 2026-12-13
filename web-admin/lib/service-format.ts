@@ -1,5 +1,7 @@
 export type BiayaMode = 'gratis' | 'paid' | 'perda' | 'lab';
 
+export const ONLINE_SERVICE_TEMPAT = 'Online via Dashboard Warga DLH Tana Toraja';
+
 export const BIAYA_MODE_OPTIONS: Array<{ value: BiayaMode; label: string }> = [
   { value: 'gratis', label: 'Gratis (Tidak Dipungut Biaya)' },
   { value: 'paid', label: 'Berbayar (Tarif Tetap Rupiah)' },

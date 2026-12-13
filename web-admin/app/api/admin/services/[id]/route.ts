@@ -4,6 +4,7 @@ import {
   normalizeServiceFormulirFiles,
   sanitizeFormulirFiles,
 } from '../../../../../lib/service-types';
+import { ONLINE_SERVICE_TEMPAT } from '../../../../../lib/service-format';
 import {
   collectBucketPathsFromValue,
   pruneOrphanedStorageFiles,
@@ -67,6 +68,10 @@ export async function PATCH(
       updateData[field] =
         typeof body[field] === 'string' ? (body[field] as string).trim() : body[field];
     }
+  }
+
+  if (body.service_mode === 'online') {
+    updateData.tempat = ONLINE_SERVICE_TEMPAT;
   }
 
   let cleanFilesCount = 0;

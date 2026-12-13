@@ -204,6 +204,7 @@ export default function PengumumanAdminPage() {
                   required
                   value={judul}
                   onChange={(e) => setJudul(e.target.value)}
+                  placeholder="Contoh: Penyesuaian Jadwal Angkut Sampah Libur Nasional"
                   className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11"
                 />
               </div>
@@ -214,6 +215,7 @@ export default function PengumumanAdminPage() {
                   required
                   value={isi}
                   onChange={(e) => setIsi(e.target.value)}
+                  placeholder="Contoh: Pengangkutan sampah wilayah Makale pada hari libur nasional digeser ke pukul 09.00 WITA."
                   className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm"
                 />
               </div>

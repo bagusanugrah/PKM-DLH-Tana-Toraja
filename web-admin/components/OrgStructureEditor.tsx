@@ -46,7 +46,7 @@ export function OrgStructureEditor({
   const addRootNode = () => {
     const newNode: PejabatNode = {
       id: createNodeId(),
-      jabatan: 'Pimpinan / Unit Utama',
+      jabatan: '',
       nama: '',
       sublabel: '',
       parentId: null,
@@ -61,7 +61,7 @@ export function OrgStructureEditor({
     const childCount = nodes.filter((n) => n.parentId === parent.id).length;
     const newNode: PejabatNode = {
       id: createNodeId(),
-      jabatan: 'Jabatan / Unit Baru',
+      jabatan: '',
       nama: '',
       sublabel: '',
       parentId: parent.id,
@@ -277,7 +277,7 @@ export function OrgStructureEditor({
                       {availableParents.map((p) => (
                         <option key={p.node.id} value={p.node.id}>
                           {'— '.repeat(p.depth)}
-                          {p.node.jabatan}
+                          {p.node.jabatan || '(Jabatan belum diisi)'}
                           {p.node.nama ? ` (${p.node.nama})` : ''}
                         </option>
                       ))}

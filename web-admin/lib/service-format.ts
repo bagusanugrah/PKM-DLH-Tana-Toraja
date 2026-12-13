@@ -97,14 +97,14 @@ export function parseLamaProsesValue(raw: string): {
 } {
   const text = (raw || '').trim();
   if (!text) {
-    return { preset: '3 hari kerja', customCount: '3', customUnit: 'hari kerja' };
+    return { preset: '3 hari kerja', customCount: '', customUnit: 'hari kerja' };
   }
 
   const exactPreset = LAMA_PROSES_PRESETS.find(
     (p) => p.value.toLowerCase() === text.toLowerCase()
   );
   if (exactPreset) {
-    return { preset: exactPreset.value, customCount: '3', customUnit: 'hari kerja' };
+    return { preset: exactPreset.value, customCount: '', customUnit: 'hari kerja' };
   }
 
   // Cocokkan teks seed yang memiliki penjelasan tambahan di belakangnya, mis. "1–3 hari kerja (...)"
@@ -114,7 +114,7 @@ export function parseLamaProsesValue(raw: string): {
   if (matchedRangePreset) {
     return {
       preset: matchedRangePreset.value,
-      customCount: '3',
+      customCount: '',
       customUnit: 'hari kerja',
     };
   }

@@ -23,17 +23,9 @@ const FIELD_TYPES: { value: CustomFieldType; label: string }[] = [
 
 export function OnlineServiceBuilder({ steps, onChange }: OnlineServiceBuilderProps) {
   const addStep = (type: ServiceStepConfig['type']) => {
-    const num = steps.length + 1;
-    const defaultTitle =
-      type === 'info'
-        ? `Tahap ${num}: Informasi & Ketentuan`
-        : type === 'form'
-        ? `Tahap ${num}: Formulir Pendaftaran`
-        : `Tahap ${num}: Verifikasi & Penerbitan`;
-
     const newStep: ServiceStepConfig = {
       id: makeId('step'),
-      title: defaultTitle,
+      title: '',
       type,
       content: '',
       fields:
@@ -41,10 +33,10 @@ export function OnlineServiceBuilder({ steps, onChange }: OnlineServiceBuilderPr
           ? [
               {
                 id: makeId('field'),
-                label: 'Nama Pemohon / Usaha',
+                label: '',
                 type: 'text',
                 required: true,
-                placeholder: 'Isi di sini...',
+                placeholder: '',
               },
             ]
           : undefined,
@@ -78,7 +70,7 @@ export function OnlineServiceBuilder({ steps, onChange }: OnlineServiceBuilderPr
     const currentFields = step.fields || [];
     const nextField: CustomFormField = {
       id: makeId('field'),
-      label: `Kolom Isian ${currentFields.length + 1}`,
+      label: '',
       type: 'text',
       required: true,
       placeholder: '',
@@ -172,6 +164,13 @@ export function OnlineServiceBuilder({ steps, onChange }: OnlineServiceBuilderPr
                     required
                     value={step.title}
                     onChange={(e) => updateStep(sIdx, { title: e.target.value })}
+                    placeholder={
+                      step.type === 'info'
+                        ? `Contoh: Tahap ${sIdx + 1}: Informasi & Ketentuan`
+                        : step.type === 'form'
+                        ? `Contoh: Tahap ${sIdx + 1}: Formulir Pendaftaran`
+                        : `Contoh: Tahap ${sIdx + 1}: Verifikasi & Penerbitan`
+                    }
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm min-h-11"
                   />
                 </div>
@@ -252,6 +251,7 @@ export function OnlineServiceBuilder({ steps, onChange }: OnlineServiceBuilderPr
                                 onChange={(e) =>
                                   updateField(sIdx, fIdx, { label: e.target.value })
                                 }
+                                placeholder="Contoh: Nama Pemohon / Surat Permohonan"
                                 className="w-full px-2.5 py-2 rounded border border-gray-300 text-xs"
                               />
                             </div>
@@ -288,6 +288,7 @@ export function OnlineServiceBuilder({ steps, onChange }: OnlineServiceBuilderPr
                                 onChange={(e) =>
                                   updateField(sIdx, fIdx, { placeholder: e.target.value })
                                 }
+                                placeholder="Contoh: Masukkan nama lengkap sesuai KTP"
                                 className="w-full px-2.5 py-2 rounded border border-gray-300 text-xs"
                               />
                             </div>

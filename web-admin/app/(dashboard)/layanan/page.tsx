@@ -57,7 +57,7 @@ export default function LayananAdminPage() {
   const [biayaMode, setBiayaMode] = useState<BiayaMode>('gratis');
   const [biayaAmount, setBiayaAmount] = useState('');
   const [lamaPreset, setLamaPreset] = useState('3 hari kerja');
-  const [lamaCustomCount, setLamaCustomCount] = useState('3');
+  const [lamaCustomCount, setLamaCustomCount] = useState('');
   const [lamaCustomUnit, setLamaCustomUnit] = useState<LamaUnit>('hari kerja');
   const [tempat, setTempat] = useState('');
   const [formulirFiles, setFormulirFiles] = useState<ServiceFormFile[]>([]);
@@ -135,9 +135,9 @@ export default function LayananAdminPage() {
     setBiayaMode('gratis');
     setBiayaAmount('');
     setLamaPreset('3 hari kerja');
-    setLamaCustomCount('3');
+    setLamaCustomCount('');
     setLamaCustomUnit('hari kerja');
-    setTempat('Loket Pelayanan DLH Tana Toraja');
+    setTempat('');
     setFormulirFiles([]);
     setServiceMode('static');
     setRequiresResultDoc(true);
@@ -167,7 +167,7 @@ export default function LayananAdminPage() {
     setTempat(
       row.service_mode === 'online' &&
         (!row.tempat || row.tempat.toLowerCase().startsWith('online'))
-        ? 'Loket Pelayanan DLH Tana Toraja'
+        ? ''
         : row.tempat
     );
     setFormulirFiles(
@@ -407,11 +407,27 @@ export default function LayananAdminPage() {
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-bold text-gray-800 mb-1">Nama Layanan</label>
-                  <input type="text" required value={nama} onChange={(e) => setNama(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11" />
+                  <input
+                    type="text"
+                    required
+                    value={nama}
+                    onChange={(e) => setNama(e.target.value)}
+                    placeholder="Contoh: Penerbitan Surat Pernyataan Pengelolaan Lingkungan (SPPL)"
+                    className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm min-h-11"
+                  />
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-1">Deskripsi Singkat</label>
-                  <textarea rows={2} required value={deskripsi} onChange={(e) => setDeskripsi(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm" />
+                  <label className="block text-sm font-bold text-gray-800 mb-1">
+                    Deskripsi Singkat
+                  </label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={deskripsi}
+                    onChange={(e) => setDeskripsi(e.target.value)}
+                    placeholder="Contoh: Layanan pengajuan dan penerbitan dokumen lingkungan resmi bagi pelaku usaha atau kegiatan."
+                    className="w-full px-3 py-2.5 rounded-lg border border-gray-300 text-sm"
+                  />
                 </div>
 
                 <div className="space-y-5 pt-1">
